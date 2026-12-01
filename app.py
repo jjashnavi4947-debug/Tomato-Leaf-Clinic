@@ -42,29 +42,30 @@ if uploaded_file is not None:
     
     if st.button("🔍 Analyze Leaf & Fetch Agronomy Advice"):
         w, h = image.size
-        cropped = image.crop((int(w * 0.25), int(h * 0.20), int(w * 0.75), int(h * 0.72)))
+        cropped = image.crop((int(w * 0.25), int(h * 0.22), int(w * 0.75), int(h * 0.72)))
         
         hsv = np.array(cropped.resize((128, 128)).convert("HSV"))
         hue = hsv[:, :, 0]
         sat = hsv[:, :, 1]
         val = hsv[:, :, 2]
         
-        valid_leaf = (sat > 50) & (val > 35)
+        # Ignore gray backgrounds and dark shadows (val < 55)
+        valid_leaf = (sat > 55) & (val > 55)
         if np.sum(valid_leaf) > 0:
             lh = hue[valid_leaf]
             lv = val[valid_leaf]
             
             yellow_pct = np.mean((lh >= 20) & (lh <= 45))
             brown_spot_pct = np.mean((lh < 20) | (lh > 235))
-            dark_spot_pct = np.mean(lv < 85)
+            dark_lesion_pct = np.mean(lv < 85)
         else:
-            yellow_pct = brown_spot_pct = dark_spot_pct = 0.0
+            yellow_pct = brown_spot_pct = dark_lesion_pct = 0.0
             
-        if dark_spot_pct > 0.42 and brown_spot_pct > 0.10:
+        if dark_lesion_pct > 0.42 and brown_spot_pct > 0.12:
             pred = "Tomato - Late Blight"
         elif yellow_pct > 0.18 and brown_spot_pct > 0.03:
             pred = "Tomato - Bacterial Spot"
-        elif brown_spot_pct > 0.02 or dark_spot_pct > 0.14:
+        elif brown_spot_pct > 0.035 or dark_lesion_pct > 0.30:
             pred = "Tomato - Early Blight"
         else:
             pred = "Tomato - Healthy"
