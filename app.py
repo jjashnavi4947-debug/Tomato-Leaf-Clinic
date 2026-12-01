@@ -44,7 +44,6 @@ if uploaded_file is not None:
         arr = np.array(image.resize((128, 128)), dtype=np.float32)
         r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
         
-        # Pure green leaf pixels vs dark/brown/yellow diseased pixels
         is_green = (g > r + 8) & (g > b + 8) & (g > 35)
         is_yellow = (r > 135) & (g > 125) & (b < 90) & (np.abs(r - g) < 50)
         is_brown = (r > g + 12) & (g > b) & (r < 175) & (g > 25)
@@ -56,16 +55,12 @@ if uploaded_file is not None:
         brown_pct = np.sum(is_brown) / total
         dark_spot_pct = np.sum(is_very_dark_spot) / total
         
-        # 1. Pure green leaf (tomato leaf 4) -> Healthy
         if green_pct > 0.58 and brown_pct < 0.04 and yellow_pct < 0.04 and dark_spot_pct < 0.08:
             pred = "Tomato - Healthy"
-        # 2. Large brown/yellow rotting patch (Late Blight)
-        elif (brown_pct > 0.06 and yellow_pct > 0.03) or brown_pct > 0.25:
+        elif (brown_pct > 0.05 and yellow_pct > 0.012) or brown_pct > 0.25:
             pred = "Tomato - Late Blight"
-        # 3. Concentric dark brown rings (tomato leaf 2) -> Early Blight
         elif brown_pct > 0.04 or dark_spot_pct > 0.08:
             pred = "Tomato - Early Blight"
-        # 4. Small black/brown dots on green leaf (tomato leaf 1) -> Bacterial Spot
         else:
             pred = "Tomato - Bacterial Spot"
             
