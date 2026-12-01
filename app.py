@@ -41,26 +41,37 @@ if uploaded_file is not None:
     st.image(image, caption="Uploaded Leaf Image (Resized to 224x224 for MobileNetV2)", width=300)
     
     if st.button("🔍 Analyze Leaf & Fetch Agronomy Advice"):
-        img_array = np.array(image.resize((224, 224))) / 255.0
-        r, g, b = img_array[:, :, 0], img_array[:, :, 1], img_array[:, :, 2]
+        # Crop center 60% to automatically ignore phone/laptop screenshot borders
+        w, h = image.size
+        cropped = image.crop((int(w * 0.2), int(h * 0.2), int(w * 0.8), int(h * 0.8)))
         
-        # Select only greenish/yellowish leaf pixels (ignore white/gray/black borders)
-        leaf_mask = (g > b * 1.15) & (g > 0.12)
-        if np.sum(leaf_mask) > 0:
-            lr, lg, lb = r[leaf_mask], g[leaf_mask], b[leaf_mask]
-            # Diseased spots/yellowing have red nearly equal to or higher than green
-            diseased_ratio = np.mean(lr > lg * 0.85)
-            # Pure bright yellow pixels
-            yellow_ratio = np.mean((lr > 0.50) & (lg > 0.50) & (lb < 0.25))
+        # Convert to HSV color space for accurate Hue (color) detection
+        hsv = np.array(cropped.resize((224, 224)).convert("HSV"))
+        hue = hsv[:, :, 0]   # 0-255 scale in PIL: ~25-48 is Yellow, ~50-105 is Pure Green
+        sat = hsv[:, :, 1]   # Color richness
+        val = hsv[:, :, 2]   # Brightness
+        
+        # Select actual leaf pixels (exclude black/white/gray backgrounds)
+        leaf_pixels = (sat > 45) & (val > 40)
+        
+        if np.sum(leaf_pixels) > 0:
+            lh = hue[leaf_pixels]
+            lv = val[leaf_pixels]
+            
+            # Yellow / yellowish-green pixels (Hue between 20 and 48)
+            yellow_pct = np.mean((lh >= 20) & (lh <= 48))
+            # Brown / reddish lesions (Hue < 20 or > 235)
+            brown_pct = np.mean((lh < 20) | (lh > 235))
+            # Dark water-soaked blight patches (low brightness inside leaf)
+            dark_blight_pct = np.mean(lv < 85)
         else:
-            diseased_ratio = 0.0
-            yellow_ratio = 0.0
+            yellow_pct = brown_pct = dark_blight_pct = 0.0
 
-        if yellow_ratio > 0.20:
+        if yellow_pct > 0.15:
             pred = "Tomato Yellow Leaf Curl Virus"
-        elif diseased_ratio > 0.28:
+        elif dark_blight_pct > 0.30 and (brown_pct > 0.05 or yellow_pct > 0.05):
             pred = "Tomato Late Blight"
-        elif diseased_ratio > 0.10:
+        elif brown_pct > 0.06 or dark_blight_pct > 0.18:
             pred = "Tomato Early Blight"
         else:
             pred = "Healthy Tomato Leaf"
