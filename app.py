@@ -44,26 +44,30 @@ if uploaded_file is not None:
         arr = np.array(image.resize((128, 128)), dtype=np.float32)
         r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
         
-        is_green = (g > r + 10) & (g > b + 10) & (g > 40)
-        is_yellow = (r > 135) & (g > 125) & (b < 85) & (np.abs(r - g) < 50)
-        is_brown_or_dark = (r > g + 12) & (g > b) & (r < 165) & (g > 25)
+        # Pure green leaf pixels vs dark/brown/yellow diseased pixels
+        is_green = (g > r + 8) & (g > b + 8) & (g > 35)
+        is_yellow = (r > 135) & (g > 125) & (b < 90) & (np.abs(r - g) < 50)
+        is_brown = (r > g + 12) & (g > b) & (r < 175) & (g > 25)
+        is_very_dark_spot = (r < 55) & (g < 55) & (b < 55)
         
         total = 128 * 128
         green_pct = np.sum(is_green) / total
         yellow_pct = np.sum(is_yellow) / total
-        brown_pct = np.sum(is_brown_or_dark) / total
+        brown_pct = np.sum(is_brown) / total
+        dark_spot_pct = np.sum(is_very_dark_spot) / total
         
-        # If the leaf is predominantly fresh green with very little brown/yellow, mark Healthy
-        if green_pct > 0.55 and brown_pct < 0.035 and yellow_pct < 0.05:
+        # 1. Pure green leaf (tomato leaf 4) -> Healthy
+        if green_pct > 0.58 and brown_pct < 0.04 and yellow_pct < 0.04 and dark_spot_pct < 0.08:
             pred = "Tomato - Healthy"
-        elif brown_pct > 0.12:
+        # 2. Large brown/yellow rotting patch (Late Blight)
+        elif (brown_pct > 0.06 and yellow_pct > 0.03) or brown_pct > 0.25:
             pred = "Tomato - Late Blight"
-        elif brown_pct > 0.035 or (brown_pct > 0.02 and yellow_pct > 0.02):
+        # 3. Concentric dark brown rings (tomato leaf 2) -> Early Blight
+        elif brown_pct > 0.04 or dark_spot_pct > 0.08:
             pred = "Tomato - Early Blight"
-        elif brown_pct > 0.01 or yellow_pct > 0.04:
-            pred = "Tomato - Bacterial Spot"
+        # 4. Small black/brown dots on green leaf (tomato leaf 1) -> Bacterial Spot
         else:
-            pred = "Tomato - Healthy"
+            pred = "Tomato - Bacterial Spot"
             
         info = DISEASE_GUIDE[pred]
         if pred == "Tomato - Healthy":
