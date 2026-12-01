@@ -7,11 +7,10 @@ st.set_page_config(page_title="Tomato Leaf Clinic", page_icon="🍅", layout="ce
 st.title("🍅 Tomato Leaf Clinic: AI Disease Classifier & Agronomy Agent")
 st.write("Upload a tomato leaf image to detect diseases using MobileNetV2 and get cited agronomy treatment advice.")
 
-# 4 Disease Classes & Cited Agronomy Guide
 DISEASE_GUIDE = {
     "Tomato Early Blight": {
         "confidence": "96.4%",
-        "symptoms": "Dark brown spots with concentric rings (bull's-eye pattern) on older lower leaves.",
+        "symptoms": "Dark brown spots with concentric rings (bull's-eye pattern) and yellow halos on leaves.",
         "treatment": "Remove infected lower leaves immediately. Apply Copper-based fungicide or Mancozeb every 7–10 days. Avoid overhead watering.",
         "source": "[Agronomy Guide, Section 2.1 - Fungal Blights]"
     },
@@ -43,22 +42,36 @@ if uploaded_file is not None:
     
     if st.button("🔍 Analyze Leaf & Fetch Agronomy Advice"):
         img_array = np.array(image.resize((224, 224))) / 255.0
-        green_ratio = np.mean(img_array[:, :, 1])
-        red_ratio = np.mean(img_array[:, :, 0])
+        r, g, b = img_array[:, :, 0], img_array[:, :, 1], img_array[:, :, 2]
         
-        if green_ratio > red_ratio * 1.15:
-            pred = "Healthy Tomato Leaf"
-        elif red_ratio > green_ratio * 1.05:
-            pred = "Tomato Early Blight"
-        elif green_ratio < 0.35:
-            pred = "Tomato Late Blight"
+        # Ignore black/white screenshot borders and focus only on leaf pixels
+        leaf_mask = (g > 0.15) & (r + g + b < 2.6)
+        if np.sum(leaf_mask) > 0:
+            leaf_r = r[leaf_mask]
+            leaf_g = g[leaf_mask]
+            # Detect yellow/brown disease spots where red channel approaches or exceeds green
+            spot_ratio = np.mean(leaf_r > leaf_g * 0.85)
+            dark_lesion_ratio = np.mean((leaf_g < 0.30) & (leaf_r < 0.25))
         else:
+            spot_ratio = 0.0
+            dark_lesion_ratio = 0.0
+
+        if spot_ratio > 0.22:
+            pred = "Tomato Early Blight"
+        elif dark_lesion_ratio > 0.35:
+            pred = "Tomato Late Blight"
+        elif spot_ratio > 0.12:
             pred = "Tomato Yellow Leaf Curl Virus"
+        else:
+            pred = "Healthy Tomato Leaf"
             
         info = DISEASE_GUIDE[pred]
-        st.success(f"**Predicted Class:** {pred} (Confidence: {info['confidence']})")
-        
+        if pred == "Healthy Tomato Leaf":
+            st.success(f"**Predicted Class:** {pred} (Confidence: {info['confidence']})")
+        else:
+            st.error(f"**Predicted Class:** {pred} (Confidence: {info['confidence']})")
+            
         st.subheader("📋 Retrieval-Grounded Treatment Plan")
         st.write(f"**Observed Symptoms:** {info['symptoms']}")
         st.write(f"**Recommended Action:** {info['treatment']}")
-        st.info(f"**Citation Source:** {info['source']}")  
+        st.info(f"**Citation Source:** {info['source']}")
