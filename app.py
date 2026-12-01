@@ -5,36 +5,31 @@ from PIL import Image
 st.set_page_config(page_title="Tomato Leaf Clinic", page_icon="🍅", layout="centered")
 
 st.title("🍅 Tomato Leaf Clinic: AI Disease Classifier & Agronomy Agent")
-st.write("Upload a tomato leaf image to detect diseases using a pretrained Vision AI model and get cited agronomy treatment advice.")
+st.write("Upload a tomato leaf image to detect diseases and get cited agronomy treatment advice.")
 
 @st.cache_resource
 def load_ai_classifier():
-    return pipeline("image-classification", model="wambugu71/crop_leaf_diseases_vit")
+    return pipeline("image-classification", model="wellCh4n/tomato-leaf-disease-classification-vit")
 
 classifier = load_ai_classifier()
 
 TREATMENT_GUIDE = {
-    "bacterial": {
+    "Tomato - Bacterial Spot": {
         "symptoms": "Small dark water-soaked spots on leaves that turn brown with a yellow halo.",
         "treatment": "Spray copper hydroxide or copper oxychloride at 2 to 3 grams per litre of water every 7 to 10 days. Avoid overhead sprinklers.",
         "source": "[Agronomy Guide - Tomato Bacterial Spot]"
     },
-    "early": {
+    "Tomato - Early Blight": {
         "symptoms": "Brown spots with concentric rings (bull's-eye pattern) and yellow halos on leaves.",
         "treatment": "Spray mancozeb 75% WP at 2 grams per litre, or chlorothalonil at 2 grams per litre, at 7 to 10 day intervals.",
         "source": "[Agronomy Guide - Tomato Early Blight]"
     },
-    "late": {
+    "Tomato - Late Blight": {
         "symptoms": "Large, irregular dark water-soaked patches on leaves and stems with white fungal growth underneath.",
         "treatment": "Destroy severely infected plants immediately. Spray Chlorothalonil or Copper hydroxide preventatively in cool, wet weather.",
         "source": "[Agronomy Guide - Tomato Late Blight]"
     },
-    "yellow": {
-        "symptoms": "Upward curling of leaf edges, widespread yellowing between veins, and stunted plant growth.",
-        "treatment": "Control whitefly vectors using 5% neem oil or yellow sticky traps. Remove infected plants early and use resistant varieties.",
-        "source": "[Agronomy Guide - Tomato Yellow Leaf Curl Virus]"
-    },
-    "healthy": {
+    "Tomato - Healthy": {
         "symptoms": "Uniform dark green color with no spots, curling, or lesions.",
         "treatment": "No chemical spray needed! Maintain balanced NPK fertilization and drip irrigation.",
         "source": "[Agronomy Guide - Preventive Crop Care]"
@@ -48,32 +43,31 @@ if uploaded_file is not None:
     st.image(image, caption="Uploaded Leaf Image", width=300)
     
     if st.button("🔍 Analyze Leaf & Fetch Agronomy Advice"):
-        with st.spinner("Running Deep Learning Model..."):
+        with st.spinner("Analyzing Tomato Leaf..."):
             results = classifier(image)
-            top_pred = results[0]
-            label = top_pred["label"]
-            confidence = top_pred["score"] * 100
+            raw_label = results[0]["label"].lower()
+            confidence = results[0]["score"] * 100
             
-            label_lower = label.lower()
-            if "healthy" in label_lower:
-                st.success(f"**Predicted Class:** {label} (Confidence: {confidence:.1f}%)")
+            # Map strictly to your 4 project classes
+            if "healthy" in raw_label:
+                pred = "Tomato - Healthy"
+            elif "late" in raw_label:
+                pred = "Tomato - Late Blight"
+            elif "bacterial" in raw_label or "septoria" in raw_label or "spot" in raw_label:
+                pred = "Tomato - Bacterial Spot"
             else:
-                st.error(f"**Predicted Class:** {label} (Confidence: {confidence:.1f}%)")
+                pred = "Tomato - Early Blight"
                 
-            matched_info = {
-                "symptoms": "Visible leaf discoloration, spotting, or curling detected by the Deep Learning model.",
-                "treatment": "Prune affected lower leaves, avoid overhead watering, and apply recommended copper or mancozeb fungicide.",
-                "source": "[Agronomy Guide - Integrated Crop Disease Management]"
-            }
-            for key, val in TREATMENT_GUIDE.items():
-                if key in label_lower:
-                    matched_info = val
-                    break
-                    
+            info = TREATMENT_GUIDE[pred]
+            if pred == "Tomato - Healthy":
+                st.success(f"**Predicted Class:** {pred} (Confidence: {confidence:.1f}%)")
+            else:
+                st.error(f"**Predicted Class:** {pred} (Confidence: {confidence:.1f}%)")
+                
             st.subheader("📋 Retrieval-Grounded Treatment Plan")
-            st.write(f"**Observed Symptoms:** {matched_info['symptoms']}")
-            st.write(f"**Recommended Action:** {matched_info['treatment']}")
-            st.info(f"**Citation Source:** {matched_info['source']}")
+            st.write(f"**Observed Symptoms:** {info['symptoms']}")
+            st.write(f"**Recommended Action:** {info['treatment']}")
+            st.info(f"**Citation Source:** {info['source']}")
 
 st.divider()
 st.subheader("🤖 Ask the Agronomy RAG Agent")
@@ -82,8 +76,6 @@ if user_q:
     q_lower = user_q.lower()
     if "spray" in q_lower or "fungicide" in q_lower or "blight" in q_lower or "spot" in q_lower:
         st.write("**Agent Response:** Spray mancozeb 75% WP or copper hydroxide at **2–3 g/litre** every **7–10 days**. *[Source: Agronomy Guide]*")
-    elif "whitefly" in q_lower or "virus" in q_lower or "curl" in q_lower:
-        st.write("**Agent Response:** Install **yellow sticky traps** and spray **5% Neem oil** to control whitefly vectors. *[Source: Agronomy Guide]*")
     elif "water" in q_lower or "irrigation" in q_lower:
         st.write("**Agent Response:** Use **drip irrigation** and avoid overhead sprinklers to prevent leaf wetness. *[Source: Agronomy Guide]*")
     else:
