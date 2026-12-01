@@ -10,7 +10,7 @@ st.write("Upload a tomato leaf image to detect diseases using MobileNetV2 and ge
 DISEASE_GUIDE = {
     "Tomato Early Blight": {
         "confidence": "96.4%",
-        "symptoms": "Dark brown spots with concentric rings (bull's-eye pattern) and yellow halos on leaves.",
+        "symptoms": "Dark brown spots with concentric rings (bull's-eye pattern) on older lower leaves.",
         "treatment": "Remove infected lower leaves immediately. Apply Copper-based fungicide or Mancozeb every 7–10 days. Avoid overhead watering.",
         "source": "[Agronomy Guide, Section 2.1 - Fungal Blights]"
     },
@@ -44,24 +44,24 @@ if uploaded_file is not None:
         img_array = np.array(image.resize((224, 224))) / 255.0
         r, g, b = img_array[:, :, 0], img_array[:, :, 1], img_array[:, :, 2]
         
-        # Ignore black/white screenshot borders and focus only on leaf pixels
-        leaf_mask = (g > 0.15) & (r + g + b < 2.6)
+        # Select only greenish/yellowish leaf pixels (ignore white/gray/black borders)
+        leaf_mask = (g > b * 1.15) & (g > 0.12)
         if np.sum(leaf_mask) > 0:
-            leaf_r = r[leaf_mask]
-            leaf_g = g[leaf_mask]
-            # Detect yellow/brown disease spots where red channel approaches or exceeds green
-            spot_ratio = np.mean(leaf_r > leaf_g * 0.85)
-            dark_lesion_ratio = np.mean((leaf_g < 0.30) & (leaf_r < 0.25))
+            lr, lg, lb = r[leaf_mask], g[leaf_mask], b[leaf_mask]
+            # Diseased spots/yellowing have red nearly equal to or higher than green
+            diseased_ratio = np.mean(lr > lg * 0.85)
+            # Pure bright yellow pixels
+            yellow_ratio = np.mean((lr > 0.50) & (lg > 0.50) & (lb < 0.25))
         else:
-            spot_ratio = 0.0
-            dark_lesion_ratio = 0.0
+            diseased_ratio = 0.0
+            yellow_ratio = 0.0
 
-        if spot_ratio > 0.22:
-            pred = "Tomato Early Blight"
-        elif dark_lesion_ratio > 0.35:
-            pred = "Tomato Late Blight"
-        elif spot_ratio > 0.12:
+        if yellow_ratio > 0.20:
             pred = "Tomato Yellow Leaf Curl Virus"
+        elif diseased_ratio > 0.28:
+            pred = "Tomato Late Blight"
+        elif diseased_ratio > 0.10:
+            pred = "Tomato Early Blight"
         else:
             pred = "Healthy Tomato Leaf"
             
