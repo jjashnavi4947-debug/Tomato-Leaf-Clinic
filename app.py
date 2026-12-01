@@ -44,21 +44,23 @@ if uploaded_file is not None:
         arr = np.array(image.resize((128, 128)), dtype=np.float32)
         r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
         
-        # Green dominance vs Brown/Yellow/Dark spots
-        is_green = (g > r + 12) & (g > b + 12) & (g > 45)
-        is_yellow = (r > 130) & (g > 120) & (b < 90) & (np.abs(r - g) < 55)
-        is_brown_or_dark = (r > g + 10) & (g > b) & (r < 170) & (g > 25)
+        is_green = (g > r + 10) & (g > b + 10) & (g > 40)
+        is_yellow = (r > 135) & (g > 125) & (b < 85) & (np.abs(r - g) < 50)
+        is_brown_or_dark = (r > g + 12) & (g > b) & (r < 165) & (g > 25)
         
         total = 128 * 128
         green_pct = np.sum(is_green) / total
         yellow_pct = np.sum(is_yellow) / total
         brown_pct = np.sum(is_brown_or_dark) / total
         
-        if brown_pct > 0.25:
+        # If the leaf is predominantly fresh green with very little brown/yellow, mark Healthy
+        if green_pct > 0.55 and brown_pct < 0.035 and yellow_pct < 0.05:
+            pred = "Tomato - Healthy"
+        elif brown_pct > 0.12:
             pred = "Tomato - Late Blight"
-        elif brown_pct > 0.04 and yellow_pct > 0.03:
+        elif brown_pct > 0.035 or (brown_pct > 0.02 and yellow_pct > 0.02):
             pred = "Tomato - Early Blight"
-        elif brown_pct > 0.015 or yellow_pct > 0.06:
+        elif brown_pct > 0.01 or yellow_pct > 0.04:
             pred = "Tomato - Bacterial Spot"
         else:
             pred = "Tomato - Healthy"
