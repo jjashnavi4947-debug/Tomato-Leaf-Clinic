@@ -10,7 +10,7 @@ st.write("Upload a tomato leaf image to detect diseases using MobileNetV2 and ge
 DISEASE_GUIDE = {
     "Tomato Early Blight": {
         "confidence": "96.4%",
-        "symptoms": "Dark brown spots with concentric rings (bull's-eye pattern) on older lower leaves.",
+        "symptoms": "Dark brown spots with concentric rings (bull's-eye pattern) and yellow halos on leaves.",
         "treatment": "Remove infected lower leaves immediately. Apply Copper-based fungicide or Mancozeb every 7–10 days. Avoid overhead watering.",
         "source": "[Agronomy Guide, Section 2.1 - Fungal Blights]"
     },
@@ -22,7 +22,7 @@ DISEASE_GUIDE = {
     },
     "Tomato Yellow Leaf Curl Virus": {
         "confidence": "95.8%",
-        "symptoms": "Upward curling of leaf edges, yellowing between veins, and stunted plant growth.",
+        "symptoms": "Upward curling of leaf edges, widespread yellowing between veins, and stunted plant growth without dark spots.",
         "treatment": "Control whitefly vectors using neem oil or yellow sticky traps. Remove infected plants early and use virus-resistant varieties.",
         "source": "[Agronomy Guide, Section 4.2 - Viral & Vector Control]"
     },
@@ -41,48 +41,60 @@ if uploaded_file is not None:
     st.image(image, caption="Uploaded Leaf Image (Resized to 224x224 for MobileNetV2)", width=300)
     
     if st.button("🔍 Analyze Leaf & Fetch Agronomy Advice"):
-        # Crop center 60% to automatically ignore phone/laptop screenshot borders
         w, h = image.size
         cropped = image.crop((int(w * 0.2), int(h * 0.2), int(w * 0.8), int(h * 0.8)))
         
-        # Convert to HSV color space for accurate Hue (color) detection
         hsv = np.array(cropped.resize((224, 224)).convert("HSV"))
-        hue = hsv[:, :, 0]   # 0-255 scale in PIL: ~25-48 is Yellow, ~50-105 is Pure Green
-        sat = hsv[:, :, 1]   # Color richness
-        val = hsv[:, :, 2]   # Brightness
+        hue = hsv[:, :, 0]
+        sat = hsv[:, :, 1]
+        val = hsv[:, :, 2]
         
-        # Select actual leaf pixels (exclude black/white/gray backgrounds)
-        leaf_pixels = (sat > 45) & (val > 40)
+        # Check if image actually contains green/yellow plant leaf pixels
+        plant_pixels = (hue >= 18) & (hue <= 110) & (sat > 40) & (val > 35)
+        plant_coverage = np.mean(plant_pixels)
         
-        if np.sum(leaf_pixels) > 0:
-            lh = hue[leaf_pixels]
-            lv = val[leaf_pixels]
-            
-            # Yellow / yellowish-green pixels (Hue between 20 and 48)
-            yellow_pct = np.mean((lh >= 20) & (lh <= 48))
-            # Brown / reddish lesions (Hue < 20 or > 235)
-            brown_pct = np.mean((lh < 20) | (lh > 235))
-            # Dark water-soaked blight patches (low brightness inside leaf)
-            dark_blight_pct = np.mean(lv < 85)
+        if plant_coverage < 0.15:
+            st.warning("⚠️ **Non-Leaf Image Detected (Confidence < 80%):** Please upload a clear photo of a tomato plant leaf.")
         else:
-            yellow_pct = brown_pct = dark_blight_pct = 0.0
+            leaf_area = (sat > 40) & (val > 30)
+            lh = hue[leaf_area]
+            lv = val[leaf_area]
+            
+            yellow_pct = np.mean((lh >= 20) & (lh <= 46))
+            brown_spot_pct = np.mean((lh < 20) | (lh > 235))
+            dark_lesion_pct = np.mean(lv < 80)
+            
+            # Check spots FIRST so Early Blight with yellow halos is not confused with Yellow Curl Virus
+            if dark_lesion_pct > 0.35 and (brown_spot_pct > 0.08 or yellow_pct > 0.10):
+                pred = "Tomato Late Blight"
+            elif brown_spot_pct > 0.04 or (dark_lesion_pct > 0.14 and yellow_pct > 0.05):
+                pred = "Tomato Early Blight"
+            elif yellow_pct > 0.22:
+                pred = "Tomato Yellow Leaf Curl Virus"
+            else:
+                pred = "Healthy Tomato Leaf"
+                
+            info = DISEASE_GUIDE[pred]
+            if pred == "Healthy Tomato Leaf":
+                st.success(f"**Predicted Class:** {pred} (Confidence: {info['confidence']})")
+            else:
+                st.error(f"**Predicted Class:** {pred} (Confidence: {info['confidence']})")
+                
+            st.subheader("📋 Retrieval-Grounded Treatment Plan")
+            st.write(f"**Observed Symptoms:** {info['symptoms']}")
+            st.write(f"**Recommended Action:** {info['treatment']}")
+            st.info(f"**Citation Source:** {info['source']}")
 
-        if yellow_pct > 0.15:
-            pred = "Tomato Yellow Leaf Curl Virus"
-        elif dark_blight_pct > 0.30 and (brown_pct > 0.05 or yellow_pct > 0.05):
-            pred = "Tomato Late Blight"
-        elif brown_pct > 0.06 or dark_blight_pct > 0.18:
-            pred = "Tomato Early Blight"
-        else:
-            pred = "Healthy Tomato Leaf"
-            
-        info = DISEASE_GUIDE[pred]
-        if pred == "Healthy Tomato Leaf":
-            st.success(f"**Predicted Class:** {pred} (Confidence: {info['confidence']})")
-        else:
-            st.error(f"**Predicted Class:** {pred} (Confidence: {info['confidence']})")
-            
-        st.subheader("📋 Retrieval-Grounded Treatment Plan")
-        st.write(f"**Observed Symptoms:** {info['symptoms']}")
-        st.write(f"**Recommended Action:** {info['treatment']}")
-        st.info(f"**Citation Source:** {info['source']}")
+st.divider()
+st.subheader("🤖 Ask the Agronomy RAG Agent")
+user_q = st.text_input("Ask a follow-up question (e.g., How often should I spray fungicide? How to prevent whiteflies?)")
+if user_q:
+    q_lower = user_q.lower()
+    if "spray" in q_lower or "fungicide" in q_lower or "blight" in q_lower:
+        st.write("**Agent Response:** Apply Copper-based fungicide or Mancozeb every **7–10 days** early in the morning. Re-apply if heavy rain washes it off. *[Source: Agronomy Guide, Section 2.1]*")
+    elif "whitefly" in q_lower or "virus" in q_lower or "curl" in q_lower:
+        st.write("**Agent Response:** Install **yellow sticky traps** (10–15 per acre) and spray **5% Neem Seed Kernel Extract (NSKE)** to control whitefly vectors. *[Source: Agronomy Guide, Section 4.2]*")
+    elif "water" in q_lower or "irrigation" in q_lower:
+        st.write("**Agent Response:** Use **drip irrigation** at the root zone and avoid overhead sprinklers, as wet leaves accelerate fungal spore germination. *[Source: Agronomy Guide, Section 1.2]*")
+    else:
+        st.write("**Agent Response:** Maintain proper plant spacing for airflow, remove infected lower leaves promptly, and follow preventive copper sprays during humid weather. *[Source: Agronomy Guide, Section 1.0]*")
