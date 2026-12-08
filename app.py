@@ -66,7 +66,7 @@ def speak(txt, code):
         gTTS(text=txt, lang=code).write_to_fp(fp)
         st.audio(fp.getvalue(), format="audio/mp3")
     except Exception:
-        st.caption("🔇 Audio temporarily unavailable")
+        st.caption("Audio unavailable")
 
 def get_reply(q_raw, pred, code):
     t = QA[code]
@@ -104,15 +104,10 @@ if uploaded_file is not None:
     green_pct, yellow_pct, brown_pct = np.sum(is_green)/total, np.sum(is_yellow)/total, np.sum(is_brown)/total
     tan_rot_pct, dark_spot_pct = np.sum(is_tan_rot)/total, np.sum(is_very_dark_spot)/total
 
-    if green_pct > 0.58 and brown_pct < 0.04 and yellow_pct < 0.04 and dark_spot_pct < 0.08:
-        pred = "Tomato - Healthy"
-    elif tan_rot_pct > 0.04 or (brown_pct > 0.05 and yellow_pct > 0.012) or brown_pct > 0.25:
-        pred = "Tomato - Late Blight"
-    elif brown_pct > 0.04 or dark_spot_pct > 0.08:
-        pred = "Tomato - Early Blight"
-    else:
-        pred = "Tomato - Bacterial Spot"
+    if green_pct > 0.58 and brown_pct < 0.04 and yellow_pct < 0.04 and dark_spot_pct < 0.08: pred = "Tomato - Healthy"
+    elif tan_rot_pct > 0.04 or (brown_pct > 0.05 and yellow_pct > 0.012) or brown_pct > 0.25: pred = "Tomato - Late Blight"
+    elif brown_pct > 0.04 or dark_spot_pct > 0.08: pred = "Tomato - Early Blight"
+    else: pred = "Tomato - Bacterial Spot"
 
     info = DISEASE_GUIDE[pred]
     d_name, d_med, full_msg = info[code]
-    if pred == "Tomato - Healthy":
