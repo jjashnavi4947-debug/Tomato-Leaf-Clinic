@@ -31,8 +31,8 @@ def load_leaf_model():
 @st.cache_resource(show_spinner=False)
 def get_groq_client(key):
     client = Groq(api_key=key.strip())
-    ids = [m.id for m in client.models.list().data if not any(x in m.id.lower() for x in ["whisper", "guard", "vision", "tts", "playai", "qwen", "deepseek", "r1"])]
-    big = [m for m in ids if "70b" in m.lower() or "120b" in m.lower() or "versatile" in m.lower()]
+    ids = [m.id for m in client.models.list().data if not any(x in m.id.lower() for x in ["whisper", "guard", "vision", "tts", "playai", "qwen", "deepseek", "r1", "oss"])]
+    big = [m for m in ids if "70b" in m.lower() or "versatile" in m.lower()]
     return client, big + [m for m in ids if m not in big]
 
 @st.cache_data(show_spinner=False)
@@ -54,7 +54,7 @@ def get_leaf_diagnosis_advice(key, disease, target_lang_name):
     )
     for m in models:
         try:
-            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=450, messages=[{"role": "system", "content": sys}, {"role": "user", "content": f"Tomato leaf diagnosed with: {disease}"}])
+            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=1000, messages=[{"role": "system", "content": sys}, {"role": "user", "content": f"Tomato leaf diagnosed with: {disease}"}])
             if r.choices[0].message.content.strip():
                 return r.choices[0].message.content.strip()
         except Exception:
@@ -64,15 +64,15 @@ def get_leaf_diagnosis_advice(key, disease, target_lang_name):
 @st.cache_data(show_spinner=False)
 def answer_farmer_question(key, question, disease, target_lang_name):
     client, models = get_groq_client(key)
-    ctx = f"The farmer's tomato leaf has {disease}. " if disease else ""
+    ctx = f"The farmer's tomato leaf has {disease}. " if disease else "The farmer is asking about a tomato leaf disease. "
     sys = (
         f"You are a helpful agricultural doctor answering a specific follow-up question from a tomato farmer. {ctx}"
-        f"Answer ONLY the exact question asked (e.g., which medicines to use, when to spray, how to spray, and how many days to use them; do NOT repeat the disease introduction). "
-        f"Reply ONLY in natural, simple, everyday spoken {target_lang_name} in 3 crisp sentences. Output plain text only, no markdown."
+        f"Answer every part of the farmer's question clearly and completely (e.g., which medicine to use, how many days to spray, when to spray, and how to mix/apply it). "
+        f"Reply ONLY in natural, simple, everyday spoken {target_lang_name} in 3 to 4 complete sentences. Output plain text only, no markdown."
     )
     for m in models:
         try:
-            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=400, messages=[{"role": "system", "content": sys}, {"role": "user", "content": f"Farmer's Question: {question}"}])
+            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=1000, messages=[{"role": "system", "content": sys}, {"role": "user", "content": f"Farmer's Question: {question}"}])
             if r.choices[0].message.content.strip():
                 return r.choices[0].message.content.strip()
         except Exception:
