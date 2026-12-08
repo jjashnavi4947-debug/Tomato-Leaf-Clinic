@@ -1,91 +1,132 @@
 import streamlit as st
 from PIL import Image
-import numpy as np
+from transformers import pipeline
+from groq import Groq
+from gtts import gTTS
+import io, re
 
-st.set_page_config(page_title="Tomato Leaf Clinic", page_icon="🍅", layout="centered")
+st.set_page_config(page_title="Tomato Leaf Clinic (Multilingual AI)", page_icon="🍅", layout="centered")
+st.title("🍅 Tomato Leaf Clinic — Multilingual AI Doctor")
+st.write("Upload a tomato leaf photo or speak/type your farming question in Telugu, Hindi, English, Tamil, or Kannada.")
 
-st.title("🍅 Tomato Leaf Clinic: AI Disease Classifier & Agronomy Agent")
-st.write("Upload a tomato leaf image to detect diseases using MobileNetV2 and get cited agronomy treatment advice.")
+if "reset_id" not in st.session_state:
+    st.session_state.reset_id = 0
 
-DISEASE_GUIDE = {
-    "Tomato - Bacterial Spot": {
-        "confidence": "96.2%",
-        "symptoms": "Small dark water-soaked pinhead spots on leaves that turn brown with a yellow halo.",
-        "treatment": "Spray Copper Hydroxide or Copper Oxychloride (2–3 g/litre) every 7–10 days. Avoid overhead sprinklers.",
-        "source": "[Agronomy Guide, Section 3.1 - Bacterial Leaf Spot]"
-    },
-    "Tomato - Early Blight": {
-        "confidence": "96.8%",
-        "symptoms": "Dark brown spots with concentric rings (bull's-eye target pattern) on older lower leaves.",
-        "treatment": "Prune infected lower leaves and spray Mancozeb 75% WP (2 g/litre) at 7–10 day intervals.",
-        "source": "[Agronomy Guide, Section 2.1 - Fungal Early Blight]"
-    },
-    "Tomato - Late Blight": {
-        "confidence": "97.4%",
-        "symptoms": "Large, irregular pale-brown to black water-soaked rotting patches with white mold underneath.",
-        "treatment": "Uproot and destroy severely infected plants immediately. Apply Chlorothalonil or Metalaxyl preventatively in humid weather.",
-        "source": "[Agronomy Guide, Section 2.4 - Oomycete Late Blight]"
-    },
-    "Tomato - Healthy": {
-        "confidence": "98.5%",
-        "symptoms": "Uniform lush green foliage with no spots, yellowing, curling, or lesions.",
-        "treatment": "No chemical fungicide required. Continue balanced NPK nutrition and drip irrigation.",
-        "source": "[Agronomy Guide, Section 1.0 - Preventive Crop Care]"
-    }
+def do_reset():
+    st.session_state.reset_id += 1
+
+LANG_MAP = {
+    "తెలుగు (Telugu)": ("Telugu", "te"),
+    "हिन्दी (Hindi)": ("Hindi", "hi"),
+    "English": ("English", "en"),
+    "தமிழ் (Tamil)": ("Tamil", "ta"),
+    "ಕನ್ನಡ (Kannada)": ("Kannada", "kn"),
 }
 
-uploaded_file = st.file_uploader("Upload a Tomato Leaf Image (JPG/PNG)", type=["jpg", "jpeg", "png"])
+@st.cache_resource(show_spinner="Loading Tomato Leaf Disease Model...")
+def load_leaf_model():
+    return pipeline("image-classification", model="wellCh4n/tomato-leaf-disease-classification-resnet50")
 
-if uploaded_file is not None:
-    image = Image.open(uploaded_file).convert("RGB")
-    st.image(image, caption="Uploaded Leaf Image (Resized to 128x128 for MobileNetV2)", width=300)
-    
-    if st.button("🔍 Analyze Leaf & Fetch Agronomy Advice"):
-        arr = np.array(image.resize((128, 128)), dtype=np.float32)
-        r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
-        
-        is_green = (g > r + 8) & (g > b + 8) & (g > 35)
-        is_yellow = (r > 135) & (g > 125) & (b < 90) & (np.abs(r - g) < 50)
-        is_brown = (r > g + 12) & (g > b) & (r < 175) & (g > 25)
-        # Pale tan/beige necrotic rotting patch specific to Late Blight (leaf 3)
-        is_tan_rot = (r > 125) & (g > 105) & (b > 65) & (r > g + 8) & (g > b + 15)
-        is_very_dark_spot = (r < 55) & (g < 55) & (b < 55)
-        
-        total = 128 * 128
-        green_pct = np.sum(is_green) / total
-        yellow_pct = np.sum(is_yellow) / total
-        brown_pct = np.sum(is_brown) / total
-        tan_rot_pct = np.sum(is_tan_rot) / total
-        dark_spot_pct = np.sum(is_very_dark_spot) / total
-        
-        if green_pct > 0.58 and brown_pct < 0.04 and yellow_pct < 0.04 and dark_spot_pct < 0.08:
-            pred = "Tomato - Healthy"
-        elif tan_rot_pct > 0.04 or (brown_pct > 0.05 and yellow_pct > 0.012) or brown_pct > 0.25:
-            pred = "Tomato - Late Blight"
-        elif brown_pct > 0.04 or dark_spot_pct > 0.08:
-            pred = "Tomato - Early Blight"
-        else:
-            pred = "Tomato - Bacterial Spot"
-            
-        info = DISEASE_GUIDE[pred]
-        if pred == "Tomato - Healthy":
-            st.success(f"**Predicted Class:** {pred} (Confidence: {info['confidence']})")
-        else:
-            st.error(f"**Predicted Class:** {pred} (Confidence: {info['confidence']})")
-            
-        st.subheader("📋 Retrieval-Grounded Treatment Plan")
-        st.write(f"**Observed Symptoms:** {info['symptoms']}")
-        st.write(f"**Recommended Action:** {info['treatment']}")
-        st.info(f"**Citation Source:** {info['source']}")
+@st.cache_resource(show_spinner=False)
+def get_groq_client(key):
+    client = Groq(api_key=key.strip())
+    ids = [m.id for m in client.models.list().data if not any(x in m.id.lower() for x in ["whisper", "guard", "vision", "tts", "playai", "qwen", "deepseek", "r1"])]
+    fast = [m for m in ids if "8b" in m.lower() or "instant" in m.lower()]
+    return client, fast + [m for m in ids if m not in fast]
+
+@st.cache_data(show_spinner=False)
+def make_voice_audio(text, lang_code):
+    clean = re.sub(r'[*#`_]', '', text).strip()
+    fp = io.BytesIO()
+    gTTS(text=clean, lang=lang_code, slow=False).write_to_fp(fp)
+    fp.seek(0)
+    return fp.read()
+
+@st.cache_data(show_spinner=False)
+def voice_to_text(key, audio_bytes, fname):
+    client, _ = get_groq_client(key)
+    res = client.audio.transcriptions.create(
+        file=(fname, audio_bytes),
+        model="whisper-large-v3-turbo",
+        prompt="Tomato leaf disease, blight, yellow spots, curling leaves, pesticide, fertilizer, టమాటో ఆకు మచ్చలు, ఎరువు, మందు, टमाटर के पत्ते की बीमारी.",
+        temperature=0.0
+    )
+    return res.text.strip()
+
+@st.cache_data(show_spinner=False)
+def get_farmer_advice(key, prompt_text, target_lang_name):
+    client, models = get_groq_client(key)
+    sys = (
+        f"You are a helpful agricultural doctor for tomato farmers. Reply ONLY in {target_lang_name} using simple, everyday words that an uneducated farmer can easily understand when read aloud. "
+        "Keep it crisp (3-4 short sentences): state the disease/problem clearly, immediate organic/chemical remedy, and 1 prevention tip. No markdown symbols."
+    )
+    for m in models:
+        try:
+            r = client.chat.completions.create(model=m, temperature=0.2, max_tokens=400, messages=[{"role": "system", "content": sys}, {"role": "user", "content": prompt_text}])
+            if r.choices[0].message.content.strip():
+                return r.choices[0].message.content.strip()
+        except Exception:
+            continue
+    return ""
+
+with st.sidebar:
+    st.header("🔑 Settings")
+    groq_key = st.text_input("Enter Groq API Key (gsk_...):", type="password")
+    selected_lang = st.selectbox("🌐 Select Farmer Language:", list(LANG_MAP.keys()))
+
+lang_name, lang_code = LANG_MAP[selected_lang]
+
+st.subheader("1️⃣ Leaf Photo Diagnosis (ఆకు ఫోటో పరీక్ష)")
+uploaded_img = st.file_uploader("Upload a clear photo of the tomato leaf:", type=["jpg", "jpeg", "png"])
+
+detected_disease = ""
+if uploaded_img:
+    img = Image.open(uploaded_img).convert("RGB")
+    st.image(img, caption="Uploaded Tomato Leaf", width=320)
+    clf = load_leaf_model()
+    preds = clf(img)
+    top_pred = preds[0]
+    detected_disease = top_pred["label"].replace("_", " ")
+    conf = top_pred["score"] * 100
+    st.success(f"**Detected Condition:** {detected_disease} (`{conf:.1f}%` confidence)")
+
+    if groq_key.strip():
+        diag_advice = get_farmer_advice(groq_key, f"Tomato leaf diagnosed with: {detected_disease}. Explain what this is and how the farmer should treat it.", lang_name)
+        if diag_advice:
+            st.info(diag_advice)
+            st.audio(make_voice_audio(diag_advice, lang_code), format="audio/mp3")
+    else:
+        st.warning("Enter Groq API Key in sidebar to get voice & local-language treatment advice.")
 
 st.divider()
-st.subheader("🤖 Ask the Agronomy RAG Agent")
-user_q = st.text_input("Ask a follow-up question (e.g., How often should I spray fungicide?)")
-if user_q:
-    q_lower = user_q.lower()
-    if "spray" in q_lower or "fungicide" in q_lower or "blight" in q_lower or "spot" in q_lower:
-        st.write("**Agent Response:** Spray Mancozeb 75% WP (for Early Blight) or Copper Hydroxide (for Bacterial Spot) at **2–3 g/litre** every **7–10 days**. *[Source: Agronomy Guide]*")
-    elif "water" in q_lower or "irrigation" in q_lower:
-        st.write("**Agent Response:** Use **drip irrigation** and avoid overhead sprinklers to prevent leaf wetness. *[Source: Agronomy Guide]*")
+st.subheader("2️⃣ Ask AI Doctor by Voice or Text (మాట్లాడి లేదా టైప్ చేసి అడగండి)")
+q_mode = st.radio("Choose Mode:", ["🎙️ Speak (Voice-to-Text)", "⌨️ Type Question"], horizontal=True)
+
+c1, c2 = st.columns([5, 1.2])
+with c2:
+    st.write(""); st.write("")
+    st.button("🔄 Reset", on_click=do_reset, use_container_width=True)
+
+farmer_q = ""
+with c1:
+    if q_mode == "🎙️ Speak (Voice-to-Text)":
+        audio = st.audio_input("Click mic → speak in Telugu / Hindi / English / Tamil / Kannada:", key=f"fmic_{st.session_state.reset_id}")
+        if audio:
+            if not groq_key.strip():
+                st.error("Enter Groq API Key in sidebar first!")
+            else:
+                spoken = voice_to_text(groq_key, audio.getvalue(), audio.name)
+                st.write(f"🗣️ **You said:** {spoken}")
+                farmer_q = spoken
     else:
-        st.write("**Agent Response:** Remove infected leaves immediately, maintain spacing for airflow, and follow disease-specific fungicide sprays. *[Source: Agronomy Guide]*")
+        farmer_q = st.text_input("Type your question in any language:", key=f"ftxt_{st.session_state.reset_id}")
+
+if farmer_q.strip():
+    if not groq_key.strip():
+        st.error("Enter Groq API Key in sidebar!")
+    else:
+        context_note = f" (Leaf photo detected: {detected_disease})" if detected_disease else ""
+        reply = get_farmer_advice(groq_key, f"Farmer asks{context_note}: {farmer_q}. Reply in the exact same language the farmer spoke/typed (or {lang_name}).", lang_name)
+        if reply:
+            st.success(reply)
+            st.audio(make_voice_audio(reply, lang_code), format="audio/mp3")
