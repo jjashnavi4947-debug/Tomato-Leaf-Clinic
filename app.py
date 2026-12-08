@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 from PIL import Image
 from transformers import pipeline
 from groq import Groq
@@ -16,24 +17,24 @@ def do_reset():
     st.session_state.reset_id += 1
 
 LANG_MAP = {
-    "English": ("English", "en"),
-    "తెలుగు (Telugu)": ("Telugu", "te"),
-    "हिन्दी (Hindi)": ("Hindi", "hi"),
-    "தமிழ் (Tamil)": ("Tamil", "ta"),
-    "ಕನ್ನಡ (Kannada)": ("Kannada", "kn"),
+    "English": ("English", "en", "en-IN"),
+    "తెలుగు (Telugu)": ("Telugu", "te", "te-IN"),
+    "हिन्दी (Hindi)": ("Hindi", "hi", "hi-IN"),
+    "தமிழ் (Tamil)": ("Tamil", "ta", "ta-IN"),
+    "ಕನ್ನಡ (Kannada)": ("Kannada", "kn", "kn-IN"),
 }
 
 DISEASE_TE = {
     "healthy": "ఈ మొక్క పూర్తిగా ఆరోగ్యంగా ఉంది, ఏ రోగమూ లేదు.",
-    "bacterial spot": "ఈ ఆకుకు బాక్టీరియా మచ్చ తెగులు (Bacterial Spot) ఉంది.",
-    "early blight": "ఈ ఆకుకు ముందస్తు ఆకు మాడు తెగులు (Early Blight) ఉంది.",
-    "late blight": "ఈ ఆకుకు ఆలస్యపు ఆకు మాడు తెగులు (Late Blight) ఉంది.",
-    "leaf mold": "ఈ ఆకుకు ఆకు బూజు తెగులు (Leaf Mold) ఉంది.",
-    "septoria leaf spot": "ఈ ఆకుకు సెప్టోరియా ఆకు మచ్చ తెగులు (Septoria Leaf Spot) ఉంది.",
-    "spider mites": "ఈ ఆకుకు ఎర్ర నల్లి పురుగు (Spider Mites) సోకింది.",
-    "target spot": "ఈ ఆకుకు టార్గెట్ మచ్చ తెగులు (Target Spot) ఉంది.",
-    "yellow leaf curl": "ఈ ఆకుకు ఆకు ముడత వైరస్ తెగులు (Yellow Leaf Curl Virus) ఉంది.",
-    "mosaic virus": "ఈ ఆకుకు మొజాయిక్ వైరస్ తెగులు (Mosaic Virus) ఉంది.",
+    "bacterial spot": "ఈ ఆకుకు బాక్టీరియా మచ్చ తెగులు ఉంది.",
+    "early blight": "ఈ ఆకుకు ముందస్తు ఆకు మాడు తెగులు ఉంది.",
+    "late blight": "ఈ ఆకుకు ఆలస్యపు ఆకు మాడు తెగులు ఉంది.",
+    "leaf mold": "ఈ ఆకుకు ఆకు బూజు తెగులు ఉంది.",
+    "septoria leaf spot": "ఈ ఆకుకు సెప్టోరియా ఆకు మచ్చ తెగులు ఉంది.",
+    "spider mites": "ఈ ఆకుకు ఎర్ర నల్లి పురుగు సోకింది.",
+    "target spot": "ఈ ఆకుకు టార్గెట్ మచ్చ తెగులు ఉంది.",
+    "yellow leaf curl": "ఈ ఆకుకు ఆకు ముడత వైరస్ తెగులు ఉంది.",
+    "mosaic virus": "ఈ ఆకుకు మొజాయిక్ వైరస్ తెగులు ఉంది.",
 }
 
 def get_telugu_disease(disease_en):
@@ -51,8 +52,10 @@ def load_leaf_model():
 def get_fast_client(key):
     client = Groq(api_key=key.strip())
     ids = [m.id for m in client.models.list().data if not any(x in m.id.lower() for x in ["whisper", "guard", "vision", "tts", "playai", "qwen", "deepseek", "r1", "oss"])]
-    fast = [m for m in ids if "8b" in m.lower() or "instant" in m.lower()]
-    return client, fast + [m for m in ids if m not in fast]
+    llama4 = [m for m in ids if "llama-4" in m.lower() or "maverick" in m.lower() or "scout" in m.lower()]
+    big = [m for m in ids if "70b" in m.lower() or "versatile" in m.lower()]
+    rest = [m for m in ids if m not in llama4 and m not in big]
+    return client, llama4 + big + rest
 
 @st.cache_data(show_spinner=False)
 def make_voice_audio(text, lang_code):
@@ -63,35 +66,24 @@ def make_voice_audio(text, lang_code):
     return fp.read()
 
 @st.cache_data(show_spinner=False)
-def whisper_fast(key, audio_bytes, fname, lang_code):
-    client, _ = get_fast_client(key)
-    res = client.audio.transcriptions.create(
-        file=(fname, audio_bytes),
-        model="whisper-large-v3-turbo",
-        language=lang_code,
-        temperature=0.0
-    )
-    return res.text.strip()
-
-@st.cache_data(show_spinner=False)
 def quick_answer(key, question, disease, lang_name, lang_code):
     if "healthy" in disease.lower():
         return DISEASE_TE["healthy"] if lang_code == "te" else "This plant is healthy; no medicine is needed."
-    if lang_code == "te" and any(w in question for w in ["రోగం", "ఏమిటి", "వ్యాధి", "జబ్బు", "disease"]):
-        if not any(w in question for w in ["మందు", "రోజులు", "ఎలా", "ఎప్పుడు"]):
+    if lang_code == "te" and any(w in question for w in ["రోగం", "ఏమిటి", "వ్యాధి", "జబ్బు", "ఎలా ఉంది", "disease"]):
+        if not any(w in question for w in ["మందు", "రోజులు", "ఎలా వాడాలి", "ఎప్పుడు"]):
             return get_telugu_disease(disease)
 
     client, models = get_fast_client(key)
     ctx = f"Detected leaf condition: {disease}. " if disease else ""
     sys = (
-        f"You are a fast agricultural doctor. {ctx}"
-        f"Reply in ONE short, simple spoken {lang_name} sentence (max 15 words) answering ONLY what was asked. "
+        f"You are an agricultural doctor. {ctx}"
+        f"Answer ONLY the exact question asked in ONE short, natural, everyday spoken {lang_name} sentence (max 15 words). "
         "Example natural Telugu: 'దీనికి మంకోజెబ్ మందును లీటరు నీటికి 2 గ్రాములు కలిపి 7 రోజులకు ఒకసారి 2 సార్లు పిచికారీ చేయాలి.' "
         "No bookish words, no markdown."
     )
     for m in models:
         try:
-            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=120, messages=[{"role": "system", "content": sys}, {"role": "user", "content": question}])
+            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=150, messages=[{"role": "system", "content": sys}, {"role": "user", "content": question}])
             if r.choices[0].message.content.strip():
                 return r.choices[0].message.content.strip()
         except Exception:
@@ -108,7 +100,7 @@ st.subheader("1️⃣ Leaf Photo Diagnosis")
 uploaded_img = st.file_uploader("Upload a clear photo of the tomato leaf:", type=["jpg", "jpeg", "png"])
 
 selected_lang = st.radio("🌐 Select Language:", list(LANG_MAP.keys()), horizontal=True)
-lang_name, lang_code = LANG_MAP[selected_lang]
+lang_name, lang_code, speech_locale = LANG_MAP[selected_lang]
 
 detected_disease = ""
 if uploaded_img:
@@ -131,18 +123,66 @@ st.divider()
 st.subheader("2️⃣ Ask AI Doctor by Voice or Text")
 q_mode = st.radio("Choose Question Mode:", ["🎙️ Speak (Voice-to-Text)", "⌨️ Type Question"], horizontal=True)
 
-spoken_val = ""
-if q_mode == "🎙️ Speak (Voice-to-Text)":
-    audio = st.audio_input(f"Click mic → wait for 00:01 → speak in {lang_name} → click stop:", key=f"fmic_{st.session_state.reset_id}_{lang_code}")
-    if audio and groq_key.strip():
-        spoken_val = whisper_fast(groq_key, audio.getvalue(), audio.name, lang_code)
-
 c1, c2 = st.columns([5, 1.2])
 with c1:
-    farmer_q = st.text_input(f"Your Question ({lang_name}):", value=spoken_val, key=f"ftxt_{st.session_state.reset_id}_{hash(spoken_val)}")
+    farmer_q = st.text_input(f"Ask in {lang_name}:", key=f"ftxt_{st.session_state.reset_id}")
 with c2:
     st.write(""); st.write("")
     st.button("🔄 Reset", on_click=do_reset, use_container_width=True)
+
+if q_mode == "🎙️ Speak (Voice-to-Text)":
+    components.html(f"""
+    <div style="font-family:sans-serif;">
+      <button id="b" onclick="go()" style="background:linear-gradient(135deg,#059669,#10B981);color:#fff;border:none;padding:9px 20px;border-radius:8px;font-weight:600;cursor:pointer;font-size:13px;">🎙️ Speak ({lang_name})</button>
+      <div id="s" style="margin-top:8px;font-size:14px;color:#1E293B;font-weight:500;">Click Speak → wait for GREEN 'SPEAK NOW' → talk</div>
+    </div>
+    <script>
+    let rec=null, tmr=null, finalized='', inter='';
+    function fillReact(box, val){{
+      const lastVal = box.value; box.value = val;
+      const event = new Event('input', {{ bubbles: true }});
+      if (box._valueTracker) box._valueTracker.setValue(lastVal);
+      box.dispatchEvent(event);
+    }}
+    function go(){{
+      const b=document.getElementById('b'), s=document.getElementById('s');
+      if(rec){{ try{{rec.stop();}}catch(e){{}} return; }}
+      const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+      if(!SR){{s.innerText='Use Chrome/Edge';return;}}
+      finalized=''; inter='';
+      rec=new SR(); rec.lang='{speech_locale}'; rec.continuous=true; rec.interimResults=true;
+      b.style.background='#F59E0B'; b.innerText='⏳ Opening Mic...'; s.innerText='Wait 1 second...';
+      rec.onaudiostart=()=>{{
+        b.style.background='#DC2626'; b.innerText='🟢 SPEAK NOW'; s.innerText='🎙️ Mic is OPEN! Speak now...';
+      }};
+      rec.onresult=(e)=>{{
+        inter='';
+        for(let i=e.resultIndex;i<e.results.length;i++){{
+          const t=e.results[i][0].transcript;
+          if(e.results[i].isFinal) finalized += ' ' + t.trim();
+          else inter += t;
+        }}
+        const live=(finalized+' '+inter).trim();
+        s.innerText='🗣️ '+live;
+        const box=[...window.parent.document.querySelectorAll('input[type="text"]')].pop();
+        if(box) fillReact(box, live);
+        clearTimeout(tmr); tmr=setTimeout(()=>{{ try{{rec.stop();}}catch(err){{}} }}, 2200);
+      }};
+      rec.onend=()=>{{
+        clearTimeout(tmr); b.style.background='linear-gradient(135deg,#059669,#10B981)'; b.innerText='🎙️ Speak ({lang_name})'; rec=null;
+        const txt=(finalized+' '+inter).trim();
+        if(txt){{
+          s.innerText='✅ '+txt;
+          const box=[...window.parent.document.querySelectorAll('input[type="text"]')].pop();
+          if(box){{
+            box.focus(); fillReact(box, txt);
+            setTimeout(()=>{{ box.blur(); }}, 100);
+          }}
+        }}
+      }};
+      rec.start();
+    }}
+    </script>""", height=72)
 
 if farmer_q.strip() and groq_key.strip():
     reply = quick_answer(groq_key, farmer_q, detected_disease, lang_name, lang_code)
