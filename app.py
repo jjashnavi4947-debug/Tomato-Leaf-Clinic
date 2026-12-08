@@ -17,6 +17,11 @@ LANGS = {
     "Kannada": ("kn", "kn-IN"),
 }
 
+saved_key = st.secrets.get("GROQ_API_KEY", os.environ.get("GROQ_API_KEY", ""))
+with st.sidebar:
+    st.header("🔑 API Settings")
+    user_key = st.text_input("Enter Groq API Key (gsk_...):", value=saved_key, type="password")
+
 @st.cache_resource
 def load_model():
     return pipeline("image-classification", model="wellCh4n/tomato-leaf-disease-classification-resnet50")
@@ -30,10 +35,9 @@ def tr(txt, src, dst):
     except Exception:
         return txt
 
-def ask_ai(q_en, context):
-    key = st.secrets.get("GROQ_API_KEY", os.environ.get("GROQ_API_KEY", ""))
-    if not key:
-        return "Please add GROQ_API_KEY in Secrets."
+def ask_ai(key, q_en, context):
+    if not key.strip():
+        return "Please enter Groq API Key in the left sidebar."
     client = Groq(api_key=key.strip())
     res = client.chat.completions.create(
         model="llama-3.1-8b-instant",
@@ -83,7 +87,7 @@ if audio:
 q = st.text_input("Your Question:", value=q_txt)
 if q.strip():
     q_en = tr(q, code, "en")
-    ans_en = ask_ai(q_en, leaf_info)
+    ans_en = ask_ai(user_key, q_en, leaf_info)
     ans_local = tr(ans_en, "en", code)
     st.success(ans_local)
     speak_audio(ans_local, code)
