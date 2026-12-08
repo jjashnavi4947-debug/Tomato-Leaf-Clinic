@@ -68,7 +68,7 @@ def get_reply(q_raw, healthy, code, lbl):
     if any(w in q for w in ["రోజులు", "ఎన్ని", "days", "how many", "दिन", "நாட்கள்", "ದಿನ"]): return t[2]
     if any(w in q for w in ["ఎప్పుడు", "సమయం", "when", "time", "कब", "எப்போது", "ಯಾವಾಗ"]): return t[3]
     if any(w in q for w in ["ఎంత", "మోతాదు", "నీళ్లు", "dosage", "water", "कितना", "எவ்வளவு", "ಎಷ್ಟು"]): return t[4]
-    if any(w in q for w in ["రోగం", "వ్యాధి", "జబ్బు", "disease", "रोग", "நோய்", "ರೋಗ"]):
+    if any(w in q for w in ["రోగం", "వ్యాధి", "జబ్బు", "పేరు", "disease", "name", "रोग", "नाम", "நோய்", "பெயர்", "ರೋಗ", "ಹೆಸರು"]):
         return f"ఈ ఆకుకు {get_te_disease(lbl)} తెగులు సోకింది." if code == "te" else f"This leaf has {lbl}."
     return t[5]
 
@@ -100,14 +100,12 @@ if img_file:
 
 st.divider()
 st.subheader("2. Ask AI Doctor by Voice or Text")
-audio = st.audio_input("Click mic -> wait 1 sec -> speak clearly -> stop:", key=f"mic_{st.session_state.rid}_{code}")
+audio = st.audio_input("Click mic -> speak -> stop:", key=f"mic_{st.session_state.rid}_{code}")
 q_txt = ""
 if audio:
     r = sr.Recognizer()
-    r.pause_threshold = 1.5
     try:
         with sr.AudioFile(io.BytesIO(audio.getvalue())) as src:
-            r.adjust_for_ambient_noise(src, duration=0.3)
             q_txt = r.recognize_google(r.record(src), language=locale)
     except Exception: st.warning("Speak clearly again.")
 
