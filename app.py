@@ -61,9 +61,12 @@ QA = {
 }
 
 def speak(txt, code):
-    fp = io.BytesIO()
-    gTTS(text=txt, lang=code).write_to_fp(fp)
-    st.audio(fp.getvalue(), format="audio/mp3")
+    try:
+        fp = io.BytesIO()
+        gTTS(text=txt, lang=code).write_to_fp(fp)
+        st.audio(fp.getvalue(), format="audio/mp3")
+    except Exception:
+        st.caption("🔇 Audio temporarily unavailable")
 
 def get_reply(q_raw, pred, code):
     t = QA[code]
@@ -114,7 +117,3 @@ if uploaded_file is not None:
     d_name, d_med, full_msg = info[code]
     if pred == "Tomato - Healthy":
         st.success(f"**Predicted Class:** {pred} (Confidence: {info['conf']})")
-    else:
-        st.error(f"**Predicted Class:** {pred} (Confidence: {info['conf']})")
-    st.info(full_msg)
-    st.caption(f"**Citation Source:** {info['source']}")
