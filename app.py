@@ -39,16 +39,24 @@ def ask_ai(key, q_en, context):
     if not key.strip():
         return "Please enter Groq API Key in the left sidebar."
     client = Groq(api_key=key.strip())
-    res = client.chat.completions.create(
-        model="llama-3.1-8b-instant",
-        temperature=0.1,
-        max_tokens=100,
-        messages=[
-            {"role": "system", "content": f"You are a helpful farming advisor. {context} Answer the exact question directly in 1 or 2 simple English sentences."},
-            {"role": "user", "content": q_en}
-        ]
-    )
-    return res.choices[0].message.content.strip()
+    skip = ["whisper", "guard", "vision", "tts", "playai", "qwen", "deepseek", "r1", "oss"]
+    models = [m.id for m in client.models.list().data if not any(x in m.id.lower() for x in skip)]
+    for m in models:
+        try:
+            res = client.chat.completions.create(
+                model=m,
+                temperature=0.1,
+                max_tokens=120,
+                messages=[
+                    {"role": "system", "content": f"You are a helpful farming advisor. {context} Answer the exact question directly in 1 or 2 simple English sentences."},
+                    {"role": "user", "content": q_en}
+                ]
+            )
+            if res.choices[0].message.content.strip():
+                return res.choices[0].message.content.strip()
+        except Exception:
+            continue
+    return "Could not get an answer right now."
 
 def speak_audio(txt, code):
     fp = io.BytesIO()
@@ -74,10 +82,11 @@ if img_file:
 
 st.divider()
 st.subheader("2. Ask AI Doctor by Voice or Text")
-audio = st.audio_input("Click mic -> speak -> stop:")
+audio = st.audio_input("Click mic -> wait 1 sec -> speak full sentence -> stop:")
 q_txt = ""
 if audio:
     r = sr.Recognizer()
+    r.pause_threshold = 2.0
     try:
         with sr.AudioFile(io.BytesIO(audio.getvalue())) as src:
             q_txt = r.recognize_google(r.record(src), language=locale)
