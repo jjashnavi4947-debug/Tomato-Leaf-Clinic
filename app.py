@@ -24,6 +24,14 @@ LANG_MAP = {
     "ಕನ್ನಡ (Kannada)": ("Kannada", "kn", "kn-IN"),
 }
 
+HEALTHY_MSG = {
+    "en": "This plant is healthy; no medicine is needed.",
+    "te": "ఈ మొక్క ఆరోగ్యంగా ఉంది, ఏ మందు వాడాల్సిన అవసరం లేదు.",
+    "hi": "यह पौधा स्वस्थ है, किसी दवा की जरूरत नहीं है।",
+    "ta": "இந்தச் செடி ஆரோக்கியமாக உள்ளது, மருந்து தேவையில்லை.",
+    "kn": "ಈ ಗಿಡ ಆರೋಗ್ಯವಾಗಿದೆ, ಯಾವುದೇ ಔಷಧಿ ಅಗತ್ಯವಿಲ್ಲ."
+}
+
 @st.cache_resource(show_spinner="Loading Tomato Leaf Disease Model...")
 def load_leaf_model():
     return pipeline("image-classification", model="wellCh4n/tomato-leaf-disease-classification-resnet50")
@@ -45,16 +53,17 @@ def make_voice_audio(text, lang_code):
     return fp.read()
 
 @st.cache_data(show_spinner=False)
-def get_leaf_advice(key, disease, lang_name):
+def get_leaf_advice(key, disease, lang_name, lang_code):
+    if "healthy" in disease.lower():
+        return HEALTHY_MSG.get(lang_code, HEALTHY_MSG["en"])
     client, models = get_groq_client(key)
     sys = (
-        f"You are a helpful farming advisor talking to a tomato farmer in natural, everyday spoken {lang_name}. "
-        "Keep it simple and clear in 3 short sentences (NO bookish words, NO markdown): "
-        "1) explain this leaf disease simply, 2) exact spray/medicine and dosage per liter of water, 3) one simple care tip."
+        f"Reply in ONE simple, everyday spoken {lang_name} sentence (max 15 words): name the disease and the exact spray medicine. "
+        "No paragraphs, no bookish words, no markdown."
     )
     for m in models:
         try:
-            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=500, messages=[{"role": "system", "content": sys}, {"role": "user", "content": f"Tomato leaf diagnosed with: {disease}"}])
+            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=150, messages=[{"role": "system", "content": sys}, {"role": "user", "content": f"Tomato leaf disease: {disease}"}])
             if r.choices[0].message.content.strip():
                 return r.choices[0].message.content.strip()
         except Exception:
@@ -62,17 +71,20 @@ def get_leaf_advice(key, disease, lang_name):
     return ""
 
 @st.cache_data(show_spinner=False)
-def answer_farmer_question(key, question, disease, lang_name):
+def answer_farmer_question(key, question, disease, lang_name, lang_code):
+    if "healthy" in disease.lower():
+        return HEALTHY_MSG.get(lang_code, HEALTHY_MSG["en"])
     client, models = get_groq_client(key)
     ctx = f"Detected leaf condition: {disease}. " if disease else ""
     sys = (
-        f"You are a helpful agricultural doctor answering a tomato farmer's question. {ctx}"
-        f"Answer ONLY the exact question asked (medicine name, dosage, how many days to spray, or care). "
-        f"Write naturally in simple, everyday spoken {lang_name} in 3 short sentences (NO bookish words, NO markdown)."
+        f"You are a direct agricultural advisor. {ctx}"
+        f"Answer ONLY the specific question asked in ONE short, simple spoken {lang_name} sentence (max 15 words). "
+        "Examples: if asked 'what disease?', reply ONLY the disease name; if asked 'how many days?', reply ONLY the exact days/interval. "
+        "NO extra sentences, NO paragraphs, NO bookish words."
     )
     for m in models:
         try:
-            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=500, messages=[{"role": "system", "content": sys}, {"role": "user", "content": f"Question: {question}"}])
+            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=150, messages=[{"role": "system", "content": sys}, {"role": "user", "content": f"Question: {question}"}])
             if r.choices[0].message.content.strip():
                 return r.choices[0].message.content.strip()
         except Exception:
@@ -103,7 +115,7 @@ if uploaded_img:
     st.success(f"**Detected Condition:** {detected_disease} (`{conf:.1f}%` confidence)")
 
     if groq_key.strip():
-        diag_advice = get_leaf_advice(groq_key, detected_disease, lang_name)
+        diag_advice = get_leaf_advice(groq_key, detected_disease, lang_name, lang_code)
         if diag_advice:
             st.info(diag_advice)
             st.audio(make_voice_audio(diag_advice, lang_code), format="audio/mp3")
@@ -178,7 +190,7 @@ if q_mode == "🎙️ Speak (Voice-to-Text)":
     </script>""", height=72)
 
 if (ask_btn or farmer_q.strip()) and farmer_q.strip() and groq_key.strip():
-    reply = answer_farmer_question(groq_key, farmer_q, detected_disease, lang_name)
+    reply = answer_farmer_question(groq_key, farmer_q, detected_disease, lang_name, lang_code)
     if reply:
         st.success(reply)
         st.audio(make_voice_audio(reply, lang_code), format="audio/mp3")
