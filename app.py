@@ -87,6 +87,14 @@ def classify_leaf(arr):
     if bp > 0.04 or dp > 0.08: return "Tomato - Early Blight"
     return "Tomato - Bacterial Spot"
 
+def show_banner(pred, code):
+    d_name, _, _ = GUIDE[pred][code]
+    h_lbl, d_lbl = LABELS[code]
+    if pred == "Tomato - Healthy":
+        st.success(f"**{h_lbl}** {d_name}")
+    else:
+        st.error(f"**{d_lbl}** {d_name}")
+
 up = st.file_uploader("1. Upload Tomato Leaf Image (JPG/PNG):", type=["jpg", "jpeg", "png"])
 code, locale = LANGS[st.radio("Select Language:", list(LANGS.keys()), horizontal=True)]
 pred = "Tomato - Early Blight"
@@ -95,15 +103,10 @@ if up:
     img = Image.open(up).convert("RGB")
     st.image(img, caption="Uploaded Leaf", width=280)
     pred = classify_leaf(np.array(img.resize((128, 128)), dtype=np.float32))
-    d_name, d_med, full_msg = GUIDE[pred][code]
-    h_lbl, d_lbl = LABELS[code]
-    (st.success(f"**{h_lbl}** {d_name}") if pred == "Tomato - Healthy" else st.error(f"**{d_lbl}** {d_name}"))
+    _, _, full_msg = GUIDE[pred][code]
+    show_banner(pred, code)
     st.info(full_msg)
     speak(full_msg, code)
 
 st.divider()
 st.subheader("2. Ask AI Doctor (Voice or Text)")
-audio = st.audio_input("Click mic -> wait 1 sec -> speak clearly -> stop:", key=f"mic_{st.session_state.rid}_{code}")
-q_txt = ""
-if audio:
-    rec = sr.Recognizer()
