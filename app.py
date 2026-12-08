@@ -205,5 +205,8 @@ if q_mode == "🎙️ Speak (Voice-to-Text)":
     if audio:
         spoken_val = google_stt_from_wav(audio.getvalue(), speech_locale)
 
-c1, c2 = st.columns([5, 1.2])
-with c1:
+farmer_q = st.text_input(f"Your Question ({lang_name}):", value=spoken_val, key=f"ftxt_{st.session_state.reset_id}_{hash(spoken_val)}")
+st.button("🔄 Reset", on_click=do_reset)
+
+if farmer_q.strip():
+    if lang_code == "te":
