@@ -5,7 +5,7 @@ from gtts import gTTS
 import speech_recognition as sr
 import io, re
 
-st.set_page_config(page_title="Tomato Leaf Clinic", page_icon="🍅", layout="wide")
+st.set_page_config(page_title="Tomato Leaf Clinic", page_icon="🍅", layout="centered")
 st.title("🍅 Tomato Leaf Clinic — AI Classifier & Voice Doctor")
 
 if "rid" not in st.session_state: st.session_state.rid = 0
@@ -26,7 +26,7 @@ GUIDE = {
         "te": ("టమాటో ఎర్లీ బ్లైట్", "మంకోజెబ్ 75% WP", "ఈ ఆకుకు టమాటో ఎర్లీ బ్లైట్ తెగులు సోకింది. దీనికి మంకోజెబ్ 75% WP మందును లీటరు నీటికి 2 గ్రాములు కలిపి 7-10 రోజులకు ఒకసారి 2-3 సార్లు పిచికారీ చేయాలి."),
         "hi": ("टमाटर अर्ली ब्लाइट", "मैनकोज़ेब 75% WP", "इस पत्ते में अर्ली ब्लाइट रोग है। मैनकोज़ेब 75% WP 2 ग्राम प्रति लीटर पानी में मिलाकर हर 7-10 दिन में 2-3 बार छिड़काव करें।"),
         "ta": ("தக்காளி ஏர்லி பிளைட்", "மேன்கோசெப் 75% WP", "இந்த இலையில் ஏர்லி பிளைட் நோய் உள்ளது. மேன்கோசெப் 75% WP 2 கிராம் 1 லிட்டர் தண்ணீரில் கலந்து 7-10 நாட்களுக்கு ஒருமுறை 2-3 முறை தெளிக்கவும்."),
-        "kn": ("ಟೊಮೆಟೊ ಅರ್ಲಿ ಬ್ಲೈಟ್", "ಮ್ಯಾಂಕೋಜೆಬ್ 75% WP", "ಈ ಎಲೆಗೆ ಅರ್ಲಿ ಬ್ಲೈಟ್ ರೋಗ ತಗುಲಿದೆ. ಮ್ಯಾಂಕೋಜೆಬ್ 75% WP 2 ಗ್ರಾಂ 1 ಲೀಟರ್ ನೀರಿಗೆ ಬೆರೆಸಿ 7-10 ದಿನಗಳಿಗೊಮ್ಮೆ 2-3 ಬಾರಿ ಸಿಂಪಡಿಸಿ.")
+        "kn": ("ಟೊಮೆಟೊ ಅರ್ಲಿ ಬ್లైಟ್", "ಮ್ಯಾಂಕೋಜೆಬ್ 75% WP", "ಈ ಎಲೆಗೆ ಅರ್ಲಿ ಬ್ಲೈಟ್ ರೋಗ ತಗುಲಿದೆ. ಮ್ಯಾಂಕೋಜೆಬ್ 75% WP 2 ಗ್ರಾಂ 1 ಲೀಟರ್ ನೀರಿಗೆ ಬೆರೆಸಿ 7-10 ದಿನಗಳಿಗೊಮ್ಮೆ 2-3 ಬಾರಿ ಸಿಂಪಡಿಸಿ.")
     },
     "Tomato - Late Blight": {
         "en": ("Tomato Late Blight", "Chlorothalonil or Metalaxyl", "This leaf has Tomato Late Blight. Apply Chlorothalonil or Metalaxyl (2g per liter of water) every 7-10 days for 2-3 times."),
@@ -93,16 +93,18 @@ def show_banner(pred, code):
     if pred == "Tomato - Healthy": st.success(f"**{h_lbl}** {d_name}")
     else: st.error(f"**{d_lbl}** {d_name}")
 
+up = st.file_uploader("1. Upload Tomato Leaf Image (JPG/PNG):", type=["jpg", "jpeg", "png"])
 code, locale = LANGS[st.radio("Select Language:", list(LANGS.keys()), horizontal=True)]
-left, right = st.columns(2)
 pred = "Tomato - Early Blight"
 
-with left:
-    st.subheader("1. Leaf Photo Diagnosis")
-    up = st.file_uploader("Upload Tomato Leaf Image:", type=["jpg", "jpeg", "png"])
-    if up:
-        img = Image.open(up).convert("RGB")
-        st.image(img, width=220)
-        pred = classify_leaf(np.array(img.resize((128, 128)), dtype=np.float32))
-        _, _, full_msg = GUIDE[pred][code]
-        show_banner(pred, code)
+if up:
+    img = Image.open(up).convert("RGB")
+    st.image(img, caption="Uploaded Leaf", width=280)
+    pred = classify_leaf(np.array(img.resize((128, 128)), dtype=np.float32))
+    _, _, full_msg = GUIDE[pred][code]
+    show_banner(pred, code)
+    st.info(full_msg)
+    speak(full_msg, code)
+
+st.divider()
+st.subheader("2. Ask AI Doctor (Voice or Text)")
