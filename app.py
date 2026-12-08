@@ -32,8 +32,10 @@ def load_leaf_model():
 def get_groq_client(key):
     client = Groq(api_key=key.strip())
     ids = [m.id for m in client.models.list().data if not any(x in m.id.lower() for x in ["whisper", "guard", "vision", "tts", "playai", "qwen", "deepseek", "r1", "oss"])]
+    llama4 = [m for m in ids if "llama-4" in m.lower() or "maverick" in m.lower() or "scout" in m.lower()]
     big = [m for m in ids if "70b" in m.lower() or "versatile" in m.lower()]
-    return client, big + [m for m in ids if m not in big]
+    rest = [m for m in ids if m not in llama4 and m not in big]
+    return client, llama4 + big + rest
 
 @st.cache_data(show_spinner=False)
 def make_voice_audio(text, lang_code):
@@ -47,14 +49,14 @@ def make_voice_audio(text, lang_code):
 def get_leaf_diagnosis_advice(key, disease, target_lang_name):
     client, models = get_groq_client(key)
     sys = (
-        f"You are an experienced agricultural doctor talking to a tomato farmer. Write ONLY in natural, grammatically correct, everyday spoken {target_lang_name}. "
-        "Keep it simple and clear in 3 short sentences: 1) what the leaf disease is, 2) exact medicine/spray to use, 3) simple care tip. "
-        "Example of natural Telugu style: 'మీ టమాటో ఆకులకు సెప్టోరియా ఆకు మచ్చ తెగులు వచ్చింది. దీనికి మంకోజెబ్ (Mancozeb) మందును లీటరు నీటికి 2 గ్రాముల చొప్పున కలిపి ఆకులపై పిచికారీ చేయండి. మచ్చలు ఉన్న కింది ఆకులను తీసివేసి మొక్కల మొదళ్లలో నీరు నిలవకుండా చూడండి.' "
+        f"You are an experienced agricultural doctor talking directly to a tomato farmer in natural, everyday spoken {target_lang_name}. "
+        "Do NOT translate word-for-word from English; write naturally like a native speaker in 3 short sentences: "
+        "1) name the leaf disease simply, 2) exact spray/medicine and dosage per liter of water, 3) one easy care tip. "
         "Output plain text only, no numbers or markdown."
     )
     for m in models:
         try:
-            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=1000, messages=[{"role": "system", "content": sys}, {"role": "user", "content": f"Tomato leaf diagnosed with: {disease}"}])
+            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=800, messages=[{"role": "system", "content": sys}, {"role": "user", "content": f"Tomato leaf diagnosed with: {disease}"}])
             if r.choices[0].message.content.strip():
                 return r.choices[0].message.content.strip()
         except Exception:
@@ -66,13 +68,14 @@ def answer_farmer_question(key, question, disease, target_lang_name):
     client, models = get_groq_client(key)
     ctx = f"The farmer's tomato leaf has {disease}. " if disease else "The farmer is asking about a tomato leaf disease. "
     sys = (
-        f"You are a helpful agricultural doctor answering a specific follow-up question from a tomato farmer. {ctx}"
-        f"Answer every part of the farmer's question clearly and completely (e.g., which medicine to use, how many days to spray, when to spray, and how to mix/apply it). "
-        f"Reply ONLY in natural, simple, everyday spoken {target_lang_name} in 3 to 4 complete sentences. Output plain text only, no markdown."
+        f"You are a helpful agricultural doctor answering a specific question from a tomato farmer. {ctx}"
+        f"Answer ONLY the exact question asked (medicine name, how many days to spray, morning/evening timing, and dosage). "
+        f"Write naturally like a native {target_lang_name} speaker using simple daily spoken words (NO literal English-to-{target_lang_name} translation). "
+        "Keep it to 3 clear sentences. Output plain text only, no markdown."
     )
     for m in models:
         try:
-            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=1000, messages=[{"role": "system", "content": sys}, {"role": "user", "content": f"Farmer's Question: {question}"}])
+            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=800, messages=[{"role": "system", "content": sys}, {"role": "user", "content": f"Farmer's Question: {question}"}])
             if r.choices[0].message.content.strip():
                 return r.choices[0].message.content.strip()
         except Exception:
@@ -126,7 +129,7 @@ if q_mode == "🎙️ Speak (Voice-to-Text)":
     components.html(f"""
     <div style="font-family:sans-serif;">
       <button id="b" onclick="go()" style="background:linear-gradient(135deg,#059669,#10B981);color:#fff;border:none;padding:9px 20px;border-radius:8px;font-weight:600;cursor:pointer;font-size:13px;">🎙️ Speak ({lang_name})</button>
-      <div id="s" style="margin-top:8px;font-size:14px;color:#1E293B;font-weight:500;">Click Speak and talk in {lang_name}...</div>
+      <div id="s" style="margin-top:8px;font-size:14px;color:#1E293B;font-weight:500;">Click Speak → wait for GREEN 'SPEAK NOW' → talk in {lang_name}</div>
     </div>
     <script>
     let rec=null, tmr=null, finalized='', inter='';
@@ -143,7 +146,10 @@ if q_mode == "🎙️ Speak (Voice-to-Text)":
       if(!SR){{s.innerText='Use Chrome/Edge';return;}}
       finalized=''; inter='';
       rec=new SR(); rec.lang='{speech_locale}'; rec.continuous=true; rec.interimResults=true;
-      b.style.background='#DC2626'; b.innerText='🟢 Listening...'; s.innerText='🎙️ Listening in {lang_name}...';
+      b.style.background='#F59E0B'; b.innerText='⏳ Starting Mic...'; s.innerText='Wait 1 second for mic to open...';
+      rec.onaudiostart=()=>{{
+        b.style.background='#DC2626'; b.innerText='🟢 SPEAK NOW'; s.innerText='🎙️ Mic is OPEN! Speak in {lang_name} now...';
+      }};
       rec.onresult=(e)=>{{
         inter='';
         for(let i=e.resultIndex;i<e.results.length;i++){{
