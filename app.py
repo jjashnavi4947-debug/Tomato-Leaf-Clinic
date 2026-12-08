@@ -44,11 +44,11 @@ DISEASE_GUIDE = {
     "Tomato - Healthy": {
         "conf": "98.5%",
         "source": "[Agronomy Guide, Section 1.0 - Preventive Crop Care]",
-        "en": ("Tomato - Healthy", "No chemical fungicide required", "No chemical fungicide required. Continue balanced NPK nutrition and drip irrigation."),
-        "te": ("ఆరోగ్యకరమైన టమాటో ఆకు", "ఏ మందు వాడాల్సిన అవసరం లేదు", "ఈ మొక్క పూర్తిగా ఆరోగ్యంగా ఉంది, ఏ రోగమూ లేదు. ఎలాంటి మందులు వాడాల్సిన అవసరం లేదు, మామూలుగా నీళ్లు పోసుకుంటే చాలు."),
-        "hi": ("स्वस्थ टमाटर का पत्ता", "किसी दवा की जरूरत नहीं है", "यह पौधा पूरी तरह स्वस्थ है, कोई रोग नहीं है। किसी दवा की जरूरत नहीं है, नियमित पानी दें।"),
-        "ta": ("ஆரோக்கியமான தக்காளி இலை", "மருந்து தேவையில்லை", "இந்தச் செடி மிகவும் ஆரோக்கியமாக உள்ளது, எந்த நோயும் இல்லை. மருந்து தேவையில்லை, வழக்கம்போல் தண்ணீர் ஊற்றவும்."),
-        "kn": ("ಆರೋಗ್ಯಕರ ಟೊಮೆಟೊ ಎಲೆ", "ಯಾವುದೇ ಔಷಧಿ ಅಗತ್ಯವಿಲ್ಲ", "ಈ ಗಿಡ ಸಂಪೂರ್ಣವಾಗಿ ಆರೋಗ್ಯವಾಗಿದೆ, ಯಾವುದೇ ರೋಗವಿಲ್ಲ. ಔಷಧಿ ಅಗತ್ಯವಿಲ್ಲ, ಮಾಮೂಲಿಯಂತೆ ನೀರು ಹಾಕಿ.")
+        "en": ("This plant is healthy, there is no disease", "No medicine is needed", "This plant is completely healthy with no disease. No medicine is needed, just continue regular daily watering."),
+        "te": ("ఈ మొక్క ఆరోగ్యంగా ఉంది, ఏ జబ్బూ లేదు", "ఏ మందు వాడాల్సిన అవసరం లేదు", "ఈ మొక్క పూర్తిగా ఆరోగ్యంగా ఉంది, ఏ రోగమూ లేదు. ఎలాంటి మందులు వాడాల్సిన అవసరం లేదు, మామూలుగా నీళ్లు పోసుకుంటే చాలు."),
+        "hi": ("यह पौधा स्वस्थ है, कोई रोग नहीं है", "किसी दवा की जरूरत नहीं है", "यह पौधा पूरी तरह स्वस्थ है, कोई रोग नहीं है। किसी दवा की जरूरत नहीं है, नियमित पानी दें।"),
+        "ta": ("இந்தச் செடி ஆரோக்கியமாக உள்ளது, எந்த நோயும் இல்லை", "மருந்து தேவையில்லை", "இந்தச் செடி மிகவும் ஆரோக்கியமாக உள்ளது, எந்த நோயும் இல்லை. மருந்து தேவையில்லை, வழக்கம்போல் தண்ணீர் ஊற்றவும்."),
+        "kn": ("ಈ ಗಿಡ ಆರೋಗ್ಯವಾಗಿದೆ, ಯಾವುದೇ ರೋಗವಿಲ್ಲ", "ಯಾವುದೇ ಔಷಧಿ ಅಗತ್ಯವಿಲ್ಲ", "ಈ ಗಿಡ ಸಂಪೂರ್ಣವಾಗಿ ಆರೋಗ್ಯವಾಗಿದೆ, ಯಾವುದೇ ರೋಗವಿಲ್ಲ. ಔಷಧಿ ಅಗತ್ಯವಿಲ್ಲ, ಮಾಮೂಲಿಯಂತೆ ನೀರು ಹಾಕಿ.")
     }
 }
 
@@ -72,13 +72,15 @@ def get_reply(q_raw, pred, code):
     q = q_raw.lower()
     if any(w in q for w in ["పిచికారీ", "pichkari", "spray", "छिड़काव", "தெளி", "ಸಿಂಪಡ"]): return t[0]
     if any(w in q for w in ["నీళ్లు", "water", "irrigation", "पानी", "தண்ணீர்", "ನೀರು"]): return t[5]
-    if healthy: return f"{d_name}. {d_med}."
+    if healthy:
+        if any(w in q for w in ["రోగం", "వ్యాధి", "జబ్బు", "పేరు", "ఏమిటి", "disease", "name", "what", "रोग", "நோய்", "ರೋಗ"]): return f"{d_name}."
+        return f"{d_name}, {d_med}."
     if any(w in q for w in ["పోతదా", "తగ్గు", "cure", "heal", "ठीक", "குண", "ಗುಣ"]): return t[1]
+    if any(w in q for w in ["రోగం", "వ్యాధి", "జబ్బు", "పేరు", "disease", "name", "रोग", "நோய்", "ರೋಗ"]):
+        return f"ఈ ఆకుకు {d_name} తెగులు సోకింది." if code == "te" else f"Detected disease: {d_name}."
     if any(w in q for w in ["రోజులు", "ఎన్ని", "days", "how many", "दिन", "நாட்கள்", "ದಿನ"]): return t[2]
     if any(w in q for w in ["ఎప్పుడు", "సమయం", "when", "time", "कब", "எப்போது", "ಯಾವಾಗ"]): return t[3]
     if any(w in q for w in ["ఎంత", "మోతాదు", "dosage", "much", "कितना", "எவ்வளவு", "ಎಷ್ಟು"]): return t[4]
-    if any(w in q for w in ["రోగం", "వ్యాధి", "జబ్బు", "పేరు", "disease", "name", "रोग", "நோய்", "ರೋಗ"]):
-        return f"ఈ ఆకుకు {d_name} తెగులు సోకింది." if code == "te" else f"Detected disease: {d_name}."
     return f"{d_med} మందును వాడాలి." if code == "te" else f"Use {d_med}."
 
 uploaded_file = st.file_uploader("1. Upload a Tomato Leaf Image (JPG/PNG)", type=["jpg", "jpeg", "png"])
@@ -116,8 +118,3 @@ if uploaded_file is not None:
         st.error(f"**Predicted Class:** {pred} (Confidence: {info['conf']})")
     st.info(full_msg)
     st.caption(f"**Citation Source:** {info['source']}")
-    speak(full_msg, code)
-
-st.divider()
-st.subheader("2. Ask the Agronomy Agent (Voice or Text)")
-audio = st.audio_input("Click mic -> speak -> stop:", key=f"mic_{st.session_state.rid}_{code}")
