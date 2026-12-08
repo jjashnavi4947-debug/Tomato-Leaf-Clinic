@@ -8,16 +8,25 @@ import io
 st.set_page_config(page_title="Tomato Leaf Clinic", page_icon="🍅")
 st.title("🍅 Tomato Leaf Clinic — AI Classifier & Voice Doctor")
 
-if "rid" not in st.session_state: st.session_state.rid = 0
-def reset_all(): st.session_state.rid += 1
+if "rid" not in st.session_state:
+    st.session_state.rid = 0
 
-LANGS = {"English": ("en", "en-IN"), "Telugu": ("te", "te-IN"), "Hindi": ("hi", "hi-IN"), "Tamil": ("ta", "ta-IN"), "Kannada": ("kn", "kn-IN")}
+def reset_all():
+    st.session_state.rid += 1
+
+LANGS = {
+    "English": ("en", "en-IN"),
+    "Telugu": ("te", "te-IN"),
+    "Hindi": ("hi", "hi-IN"),
+    "Tamil": ("ta", "ta-IN"),
+    "Kannada": ("kn", "kn-IN")
+}
 
 GUIDE = {
     "Tomato - Bacterial Spot": ("టమాటో బాక్టీరియల్ స్పాట్", "కాపర్ ఆక్సీక్లోరైడ్", "Copper Oxychloride", "2-3 గ్రాములు", "[Agronomy Guide, Sec 3.1]"),
     "Tomato - Early Blight": ("టమాటో ఎర్లీ బ్లైట్", "మంకోజెబ్ 75% WP", "Mancozeb 75% WP", "2 గ్రాములు", "[Agronomy Guide, Sec 2.1]"),
     "Tomato - Late Blight": ("టమాటో లేట్ బ్లైట్", "క్లోరోథలోనిల్ లేదా మెటలాక్సిల్", "Chlorothalonil or Metalaxyl", "2 గ్రాములు", "[Agronomy Guide, Sec 2.4]"),
-    "Tomato - Healthy": ("ఈ మొక్క ఆరోగ్యంగా ఉంది, ఏ రోగమూ లేదు", "ఏ మందు అవసరం లేదు", "No medicine needed", "", "[Agronomy Guide, Sec 1.0]")
+    "Tomato - Healthy": ("ఆరోగ్యకరమైన టమాటో మొక్క", "ఏ మందు అవసరం లేదు", "No medicine needed", "", "[Agronomy Guide, Sec 1.0]")
 }
 
 def speak(txt, code):
@@ -58,17 +67,21 @@ if up:
     tp = np.sum((r > 125) & (g > 105) & (b > 65) & (r > g + 8) & (g > b + 15)) / 16384
     dp = np.sum((r < 55) & (g < 55) & (b < 55)) / 16384
 
-    if gp > 0.58 and bp < 0.04 and yp < 0.04 and dp < 0.08: pred = "Tomato - Healthy"
-    elif tp > 0.04 or (bp > 0.05 and yp > 0.012) or bp > 0.25: pred = "Tomato - Late Blight"
-    elif bp > 0.04 or dp > 0.08: pred = "Tomato - Early Blight"
-    else: pred = "Tomato - Bacterial Spot"
+    if gp > 0.58 and bp < 0.04 and yp < 0.04 and dp < 0.08:
+        pred = "Tomato - Healthy"
+    elif tp > 0.04 or (bp > 0.05 and yp > 0.012) or bp > 0.25:
+        pred = "Tomato - Late Blight"
+    elif bp > 0.04 or dp > 0.08:
+        pred = "Tomato - Early Blight"
+    else:
+        pred = "Tomato - Bacterial Spot"
 
     te_n, te_m, en_m, dose, src = GUIDE[pred]
-    st.success(f"**Predicted:** {pred}") if pred == "Tomato - Healthy" else st.error(f"**Predicted:** {pred}")
-    
     if pred == "Tomato - Healthy":
+        st.success(f"**గుర్తించిన స్థితి:** {te_n}" if code == "te" else f"**Predicted:** {pred}")
         msg = "ఈ మొక్క పూర్తిగా ఆరోగ్యంగా ఉంది, ఏ రోగమూ లేదు. దీనికి ఎలాంటి మందులు వాడాల్సిన అవసరం లేదు, మామూలుగా రోజూ నీళ్లు పోసుకుంటే చాలు." if code == "te" else "This plant is completely healthy with no disease. No medicine is needed."
     else:
+        st.error(f"**గుర్తించిన వ్యాధి:** {te_n}" if code == "te" else f"**Predicted:** {pred}")
         msg = f"ఈ ఆకుకు {te_n} తెగులు సోకింది. దీనికి {te_m} మందును లీటరు నీటికి {dose} కలిపి ఆకులపై పిచికారీ చేయాలి. ఈ మందును 7 నుండి 10 రోజులకు ఒకసారి చొప్పున 2 నుండి 3 సార్లు ఉదయం లేదా సాయంత్రం వాడాలి." if code == "te" else f"Detected {pred}. Mix {en_m} (2g/liter) and spray every 7-10 days for 2-3 times."
     
     st.info(f"{msg} {src}")
@@ -81,14 +94,18 @@ q_txt = ""
 if audio:
     rec = sr.Recognizer()
     try:
-        with sr.AudioFile(io.BytesIO(audio.getvalue())) as s: q_txt = rec.recognize_google(rec.record(s), language=locale)
-    except Exception: st.warning("Speak clearly again.")
+        with sr.AudioFile(io.BytesIO(audio.getvalue())) as s:
+            q_txt = rec.recognize_google(rec.record(s), language=locale)
+    except Exception:
+        st.warning("Speak clearly again.")
 
 c1, c2, c3 = st.columns([4.8, 1.2, 1.3])
 q = c1.text_input("Your Question:", value=q_txt)
-c2.write(""); c2.write("")
+c2.write("")
+c2.write("")
 c2.button("🔍 Ask", use_container_width=True)
-c3.write(""); c3.write("")
+c3.write("")
+c3.write("")
 c3.button("🔄 Reset", on_click=reset_all, use_container_width=True)
 
 fq = q.strip() or q_txt.strip()
