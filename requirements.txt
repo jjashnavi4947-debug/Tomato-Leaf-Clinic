@@ -1,7 +1,5 @@
 streamlit
-transformers
-torch
 pillow
-groq
+numpy
 gTTS
 SpeechRecognition
