@@ -3,11 +3,11 @@ from PIL import Image
 from transformers import pipeline
 from groq import Groq
 from gtts import gTTS
-import io, re
+import io, re, os
 
 st.set_page_config(page_title="Tomato Leaf Clinic (Multilingual AI)", page_icon="🍅", layout="centered")
 st.title("🍅 Tomato Leaf Clinic — Multilingual AI Doctor")
-st.write("Upload a tomato leaf photo or speak/type your farming question in Telugu, Hindi, English, Tamil, or Kannada.")
+st.write("Upload a tomato leaf photo, choose your language, and listen or ask questions by voice/text.")
 
 if "reset_id" not in st.session_state:
     st.session_state.reset_id = 0
@@ -16,9 +16,9 @@ def do_reset():
     st.session_state.reset_id += 1
 
 LANG_MAP = {
+    "English": ("English", "en"),
     "తెలుగు (Telugu)": ("Telugu", "te"),
     "हिन्दी (Hindi)": ("Hindi", "hi"),
-    "English": ("English", "en"),
     "தமிழ் (Tamil)": ("Tamil", "ta"),
     "ಕನ್ನಡ (Kannada)": ("Kannada", "kn"),
 }
@@ -43,12 +43,12 @@ def make_voice_audio(text, lang_code):
     return fp.read()
 
 @st.cache_data(show_spinner=False)
-def voice_to_text(key, audio_bytes, fname):
+def voice_to_text(key, audio_bytes, fname, lang_code):
     client, _ = get_groq_client(key)
     res = client.audio.transcriptions.create(
         file=(fname, audio_bytes),
         model="whisper-large-v3-turbo",
-        prompt="Tomato leaf disease, blight, yellow spots, curling leaves, pesticide, fertilizer, టమాటో ఆకు మచ్చలు, ఎరువు, మందు, टमाटर के पत्ते की बीमारी.",
+        language=lang_code,
         temperature=0.0
     )
     return res.text.strip()
@@ -57,8 +57,9 @@ def voice_to_text(key, audio_bytes, fname):
 def get_farmer_advice(key, prompt_text, target_lang_name):
     client, models = get_groq_client(key)
     sys = (
-        f"You are a helpful agricultural doctor for tomato farmers. Reply ONLY in {target_lang_name} using simple, everyday words that an uneducated farmer can easily understand when read aloud. "
-        "Keep it crisp (3-4 short sentences): state the disease/problem clearly, immediate organic/chemical remedy, and 1 prevention tip. No markdown symbols."
+        f"You are a friendly village farming advisor helping a tomato farmer. Reply ONLY in simple, everyday spoken {target_lang_name} "
+        "(strictly NO formal, bookish, or heavy Sanskritized words; use plain conversational words that a village farmer uses daily). "
+        "Keep it short (3 crisp sentences): 1) what happened to the leaf, 2) simple medicine/spray to use now, 3) one easy care tip. No markdown symbols."
     )
     for m in models:
         try:
@@ -69,15 +70,17 @@ def get_farmer_advice(key, prompt_text, target_lang_name):
             continue
     return ""
 
-with st.sidebar:
-    st.header("🔑 Settings")
-    groq_key = st.text_input("Enter Groq API Key (gsk_...):", type="password")
-    selected_lang = st.selectbox("🌐 Select Farmer Language:", list(LANG_MAP.keys()))
+groq_key = st.secrets.get("GROQ_API_KEY", os.environ.get("GROQ_API_KEY", ""))
+if not groq_key.strip():
+    with st.sidebar:
+        st.header("🔑 API Settings")
+        groq_key = st.text_input("Enter Groq API Key (gsk_...):", type="password")
 
-lang_name, lang_code = LANG_MAP[selected_lang]
-
-st.subheader("1️⃣ Leaf Photo Diagnosis (ఆకు ఫోటో పరీక్ష)")
+st.subheader("1️⃣ Leaf Photo Diagnosis")
 uploaded_img = st.file_uploader("Upload a clear photo of the tomato leaf:", type=["jpg", "jpeg", "png"])
+
+selected_lang = st.radio("🌐 Select Language:", list(LANG_MAP.keys()), horizontal=True)
+lang_name, lang_code = LANG_MAP[selected_lang]
 
 detected_disease = ""
 if uploaded_img:
@@ -91,16 +94,14 @@ if uploaded_img:
     st.success(f"**Detected Condition:** {detected_disease} (`{conf:.1f}%` confidence)")
 
     if groq_key.strip():
-        diag_advice = get_farmer_advice(groq_key, f"Tomato leaf diagnosed with: {detected_disease}. Explain what this is and how the farmer should treat it.", lang_name)
+        diag_advice = get_farmer_advice(groq_key, f"Tomato leaf diagnosed with: {detected_disease}. Explain in very simple spoken {lang_name} what this problem is and how the farmer should treat it.", lang_name)
         if diag_advice:
             st.info(diag_advice)
             st.audio(make_voice_audio(diag_advice, lang_code), format="audio/mp3")
-    else:
-        st.warning("Enter Groq API Key in sidebar to get voice & local-language treatment advice.")
 
 st.divider()
-st.subheader("2️⃣ Ask AI Doctor by Voice or Text (మాట్లాడి లేదా టైప్ చేసి అడగండి)")
-q_mode = st.radio("Choose Mode:", ["🎙️ Speak (Voice-to-Text)", "⌨️ Type Question"], horizontal=True)
+st.subheader("2️⃣ Ask AI Doctor by Voice or Text")
+q_mode = st.radio("Choose Question Mode:", ["🎙️ Speak (Voice-to-Text)", "⌨️ Type Question"], horizontal=True)
 
 c1, c2 = st.columns([5, 1.2])
 with c2:
@@ -110,23 +111,17 @@ with c2:
 farmer_q = ""
 with c1:
     if q_mode == "🎙️ Speak (Voice-to-Text)":
-        audio = st.audio_input("Click mic → speak in Telugu / Hindi / English / Tamil / Kannada:", key=f"fmic_{st.session_state.reset_id}")
-        if audio:
-            if not groq_key.strip():
-                st.error("Enter Groq API Key in sidebar first!")
-            else:
-                spoken = voice_to_text(groq_key, audio.getvalue(), audio.name)
-                st.write(f"🗣️ **You said:** {spoken}")
-                farmer_q = spoken
+        audio = st.audio_input(f"Click mic → speak in {lang_name} → click stop:", key=f"fmic_{st.session_state.reset_id}_{lang_code}")
+        if audio and groq_key.strip():
+            spoken = voice_to_text(groq_key, audio.getvalue(), audio.name, lang_code)
+            st.write(f"🗣️ **Recognized ({lang_name}):** {spoken}")
+            farmer_q = spoken
     else:
-        farmer_q = st.text_input("Type your question in any language:", key=f"ftxt_{st.session_state.reset_id}")
+        farmer_q = st.text_input(f"Type your question in {lang_name}:", key=f"ftxt_{st.session_state.reset_id}")
 
-if farmer_q.strip():
-    if not groq_key.strip():
-        st.error("Enter Groq API Key in sidebar!")
-    else:
-        context_note = f" (Leaf photo detected: {detected_disease})" if detected_disease else ""
-        reply = get_farmer_advice(groq_key, f"Farmer asks{context_note}: {farmer_q}. Reply in the exact same language the farmer spoke/typed (or {lang_name}).", lang_name)
-        if reply:
-            st.success(reply)
-            st.audio(make_voice_audio(reply, lang_code), format="audio/mp3")
+if farmer_q.strip() and groq_key.strip():
+    context_note = f" (Leaf photo detected: {detected_disease})" if detected_disease else ""
+    reply = get_farmer_advice(groq_key, f"Farmer asks{context_note}: {farmer_q}.", lang_name)
+    if reply:
+        st.success(reply)
+        st.audio(make_voice_audio(reply, lang_code), format="audio/mp3")
