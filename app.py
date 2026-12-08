@@ -193,7 +193,14 @@ c1, c2 = st.columns([5, 1.2])
 with c1:
     farmer_q = st.text_input(f"Ask in {lang_name}:", key=f"ftxt_{st.session_state.reset_id}")
 with c2:
-    st.write(""); st.write("")
+    st.write("")
+    st.write("")
     st.button("🔄 Reset", on_click=do_reset, use_container_width=True)
 
 if q_mode == "🎙️ Speak (Voice-to-Text)":
+    html_lines = [
+        '<div style="font-family:sans-serif;">',
+        f'<button id="b" onclick="go()" style="background:#059669;color:#fff;border:none;padding:9px 20px;border-radius:8px;font-weight:600;cursor:pointer;">🎙️ Speak ({lang_name})</button>',
+        '<div id="s" style="margin-top:8px;font-size:14px;color:#1E293B;">Click Speak → wait for GREEN SPEAK NOW → talk</div></div>',
+        '<script>',
+        'let rec=null,tmr=null,fin="",inter="";',
