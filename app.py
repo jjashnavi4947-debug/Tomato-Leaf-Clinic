@@ -4,7 +4,7 @@ from PIL import Image
 from transformers import pipeline
 from groq import Groq
 from gtts import gTTS
-import io, re, os
+import io, re, os, requests
 
 st.set_page_config(page_title="Tomato Leaf Clinic (Multilingual AI)", page_icon="🍅", layout="centered")
 st.title("🍅 Tomato Leaf Clinic — Multilingual AI Doctor")
@@ -24,38 +24,99 @@ LANG_MAP = {
     "ಕನ್ನಡ (Kannada)": ("Kannada", "kn", "kn-IN"),
 }
 
-DISEASE_TE = {
-    "healthy": "ఈ మొక్క పూర్తిగా ఆరోగ్యంగా ఉంది, ఏ రోగమూ లేదు.",
-    "bacterial spot": "ఈ ఆకుకు బాక్టీరియా మచ్చ తెగులు ఉంది.",
-    "early blight": "ఈ ఆకుకు ముందస్తు ఆకు మాడు తెగులు ఉంది.",
-    "late blight": "ఈ ఆకుకు ఆలస్యపు ఆకు మాడు తెగులు ఉంది.",
-    "leaf mold": "ఈ ఆకుకు ఆకు బూజు తెగులు ఉంది.",
-    "septoria leaf spot": "ఈ ఆకుకు సెప్టోరియా ఆకు మచ్చ తెగులు ఉంది.",
-    "spider mites": "ఈ ఆకుకు ఎర్ర నల్లి పురుగు సోకింది.",
-    "target spot": "ఈ ఆకుకు టార్గెట్ మచ్చ తెగులు ఉంది.",
-    "yellow leaf curl": "ఈ ఆకుకు ఆకు ముడత వైరస్ తెగులు ఉంది.",
-    "mosaic virus": "ఈ ఆకుకు మొజాయిక్ వైరస్ తెగులు ఉంది.",
+DISEASE_KB_TE = {
+    "healthy": {
+        "name": "ఈ మొక్క పూర్తిగా ఆరోగ్యంగా ఉంది, ఏ రోగమూ లేదు.",
+        "med": "ఈ మొక్క ఆరోగ్యంగా ఉంది, ఎలాంటి మందు వాడాల్సిన అవసరం లేదు.",
+        "days": "మందు అవసరం లేదు, మామూలుగా రోజూ నీళ్లు పోసుకుంటే చాలు.",
+        "care": "మొక్కలకు తగినంత ఎండ తగిలేలా చూస్తూ, మొదళ్లలో నీరు నిలవకుండా జాగ్రత్త పడండి."
+    },
+    "bacterial spot": {
+        "name": "ఈ ఆకుకు బాక్టీరియా మచ్చ తెగులు (Bacterial Spot) ఉంది.",
+        "med": "కాపర్ ఆక్సీక్లోరైడ్ (Copper Oxychloride) మందును లీటరు నీటికి 3 గ్రాములు కలిపి పిచికారీ చేయాలి.",
+        "days": "ఈ మందును 7 రోజులకు ఒకసారి చొప్పున 2 నుండి 3 సార్లు ఉదయం లేదా సాయంత్రం పిచికారీ చేయాలి.",
+        "care": "మచ్చలు ఉన్న కింది ఆకులను తీసేసి, ఆకులపై నీళ్లు పడకుండా మొదళ్లకే నీరు పెట్టండి."
+    },
+    "early blight": {
+        "name": "ఈ ఆకుకు ముందస్తు ఆకు మాడు తెగులు (Early Blight) ఉంది.",
+        "med": "మంకోజెబ్ (Mancozeb) మందును లీటరు నీటికి 2.5 గ్రాములు కలిపి ఆకులపై పిచికారీ చేయాలి.",
+        "days": "ఈ మందును 7 నుండి 10 రోజులకు ఒకసారి చొప్పున 2 లేదా 3 సార్లు వాడాలి.",
+        "care": "తెగులు సోకిన పాత ఆకులను తుంచి దూరంగా పడేసి, మొక్కల మధ్య గాలి ఆడేలా చూడండి."
+    },
+    "late blight": {
+        "name": "ఈ ఆకుకు ఆలస్యపు ఆకు మాడు తెగులు (Late Blight) ఉంది.",
+        "med": "రిడోమిల్ గోల్డ్ (Ridomil Gold) మందును లీటరు నీటికి 2 గ్రాములు కలిపి పిచికారీ చేయాలి.",
+        "days": "ఈ మందును 7 రోజులకు ఒకసారి చొప్పున 2 నుండి 3 సార్లు పిచికారీ చేయాలి.",
+        "care": "పొలంలో నీరు నిలవకుండా చూసి, వర్షం లేదా మంచు ఎక్కువగా ఉన్నప్పుడు సాయంత్రం నీళ్లు పెట్టకండి."
+    },
+    "leaf mold": {
+        "name": "ఈ ఆకుకు ఆకు బూజు తెగులు (Leaf Mold) ఉంది.",
+        "med": "క్లోరోథలోనిల్ (Chlorothalonil) లేదా మంకోజెబ్ మందును లీటరు నీటికి 2 గ్రాములు కలిపి పిచికారీ చేయాలి.",
+        "days": "ఈ మందును 7 రోజులకు ఒకసారి చొప్పున 2 సార్లు ఆకుల అడుగు భాగంలో పిచికారీ చేయాలి.",
+        "care": "మొక్కలకు గాలి, వెలుతురు బాగా తగిలేలా కొమ్మలను కొద్దిగా కత్తిరించండి."
+    },
+    "septoria leaf spot": {
+        "name": "ఈ ఆకుకు సెప్టోరియా ఆకు మచ్చ తెగులు (Septoria Leaf Spot) ఉంది.",
+        "med": "మంకోజెబ్ (Mancozeb) లేదా కార్బెండజిమ్ మందును లీటరు నీటికి 2 గ్రాములు కలిపి పిచికారీ చేయాలి.",
+        "days": "ఈ మందును 7 రోజులకు ఒకసారి చొప్పున 2 నుండి 3 సార్లు పిచికారీ చేయాలి.",
+        "care": "మచ్చలు ఉన్న కింది ఆకులను తీసేసి, మొక్కల మొదళ్లలో నీరు నిలవకుండా చూడండి."
+    },
+    "spider mites": {
+        "name": "ఈ ఆకుకు ఎర్ర నల్లి పురుగు (Spider Mites) సోకింది.",
+        "med": "వేప నూనె (Neem Oil) 5 మిల్లీలీటర్లు లేదా అబామెక్టిన్ మందును లీటరు నీటికి కలిపి పిచికారీ చేయాలి.",
+        "days": "ఈ మందును 5 నుండి 7 రోజులకు ఒకసారి చొప్పున 2 సార్లు ఆకుల అడుగు భాగంలో పిచికారీ చేయాలి.",
+        "care": "మొక్కలపై దుమ్ము లేకుండా నీటితో కడిగి, పొలం చుట్టూ కలుపు మొక్కలను తీసేయండి."
+    },
+    "target spot": {
+        "name": "ఈ ఆకుకు టార్గెట్ మచ్చ తెగులు (Target Spot) ఉంది.",
+        "med": "అజోక్సిస్ట్రోబిన్ (Azoxystrobin) మందును లీటరు నీటికి 1 మిల్లీలీటరు కలిపి పిచికారీ చేయాలి.",
+        "days": "ఈ మందును 7 నుండి 10 రోజులకు ఒకసారి చొప్పున 2 సార్లు వాడాలి.",
+        "care": "తెగులు సోకిన కింది ఆకులను తొలగించి, మొక్కల మధ్య గాలి బాగా ఆడేలా చూడండి."
+    },
+    "yellow leaf curl": {
+        "name": "ఈ ఆకుకు ఆకు ముడత వైరస్ తెగులు (Yellow Leaf Curl Virus) ఉంది.",
+        "med": "తెల్లదోమ నివారణకు ఇమిడాక్లోప్రిడ్ (Imidacloprid) మందును లీటరు నీటికి 0.5 మిల్లీలీటర్లు కలిపి పిచికారీ చేయాలి.",
+        "days": "ఈ మందును 10 రోజులకు ఒకసారి చొప్పున 2 సార్లు పిచికారీ చేయాలి.",
+        "care": "బాగా ముడుచుకుపోయిన మొక్కలను పీకేసి, పొలంలో పసుపు రంగు జిగురు అట్టలు పెట్టండి."
+    },
+    "mosaic virus": {
+        "name": "ఈ ఆకుకు మొజాయిక్ వైరస్ తెగులు (Mosaic Virus) ఉంది.",
+        "med": "వైరస్ వ్యాప్తిని ఆపడానికి వేప నూనె 5 మిల్లీలీటర్లు లీటరు నీటికి కలిపి పిచికారీ చేయాలి.",
+        "days": "ఈ మందును 7 రోజులకు ఒకసారి చొప్పున 2 సార్లు పిచికారీ చేయాలి.",
+        "care": "తెగులు సోకిన మొక్కలను వెంటనే తీసేసి, చేతులు శుభ్రంగా కడుక్కున్నాకే ఇతర మొక్కలను తాకండి."
+    }
 }
 
-def get_telugu_disease(disease_en):
-    low = disease_en.lower()
-    for k, v in DISEASE_TE.items():
-        if k in low:
-            return v
-    return f"ఈ ఆకుకు {disease_en} తెగులు ఉంది."
+def get_telugu_kb_reply(disease_en, question=""):
+    low_d = disease_en.lower()
+    entry = DISEASE_KB_TE["septoria leaf spot"]
+    for k, v in DISEASE_KB_TE.items():
+        if k in low_d:
+            entry = v
+            break
+    if not question:
+        return f"{entry['name']} {entry['med']}"
+    q = question.lower()
+    if any(w in q for w in ["రోజులు", "ఎప్పుడు", "ఎన్ని సార్లు", "days", "when"]):
+        return entry["days"]
+    if any(w in q for w in ["మందు", "ఏం కొట్టాలి", "స్ప్రే", "medicine", "spray"]):
+        return entry["med"]
+    if any(w in q for w in ["జాగ్రత్త", "ఎలా", "care", "prevent"]):
+        return entry["care"]
+    if any(w in q for w in ["రోగం", "ఏమిటి", "వ్యాధి", "జబ్బు", "ఎలా ఉంది", "disease"]):
+        return entry["name"]
+    return f"{entry['med']} {entry['days']}"
 
 @st.cache_resource(show_spinner="Loading Tomato Leaf Disease Model...")
 def load_leaf_model():
     return pipeline("image-classification", model="wellCh4n/tomato-leaf-disease-classification-resnet50")
 
 @st.cache_resource(show_spinner=False)
-def get_fast_client(key):
+def get_groq_client(key):
     client = Groq(api_key=key.strip())
     ids = [m.id for m in client.models.list().data if not any(x in m.id.lower() for x in ["whisper", "guard", "vision", "tts", "playai", "qwen", "deepseek", "r1", "oss"])]
-    llama4 = [m for m in ids if "llama-4" in m.lower() or "maverick" in m.lower() or "scout" in m.lower()]
-    big = [m for m in ids if "70b" in m.lower() or "versatile" in m.lower()]
-    rest = [m for m in ids if m not in llama4 and m not in big]
-    return client, llama4 + big + rest
+    fast = [m for m in ids if "8b" in m.lower() or "instant" in m.lower()]
+    return client, fast + [m for m in ids if m not in fast]
 
 @st.cache_data(show_spinner=False)
 def make_voice_audio(text, lang_code):
@@ -66,29 +127,33 @@ def make_voice_audio(text, lang_code):
     return fp.read()
 
 @st.cache_data(show_spinner=False)
-def quick_answer(key, question, disease, lang_name, lang_code):
-    if "healthy" in disease.lower():
-        return DISEASE_TE["healthy"] if lang_code == "te" else "This plant is healthy; no medicine is needed."
-    if lang_code == "te" and any(w in question for w in ["రోగం", "ఏమిటి", "వ్యాధి", "జబ్బు", "ఎలా ఉంది", "disease"]):
-        if not any(w in question for w in ["మందు", "రోజులు", "ఎలా వాడాలి", "ఎప్పుడు"]):
-            return get_telugu_disease(disease)
+def translate_gtx(text_en, target_code):
+    if target_code == "en" or not text_en:
+        return text_en
+    try:
+        r = requests.get(
+            "https://googleapis.com",
+            params={"client": "gtx", "sl": "en", "tl": target_code, "dt": "t", "q": text_en},
+            timeout=5
+        )
+        return "".join(part[0] for part in r.json()[0] if part[0])
+    except Exception:
+        return text_en
 
-    client, models = get_fast_client(key)
-    ctx = f"Detected leaf condition: {disease}. " if disease else ""
-    sys = (
-        f"You are an agricultural doctor. {ctx}"
-        f"Answer ONLY the exact question asked in ONE short, natural, everyday spoken {lang_name} sentence (max 15 words). "
-        "Example natural Telugu: 'దీనికి మంకోజెబ్ మందును లీటరు నీటికి 2 గ్రాములు కలిపి 7 రోజులకు ఒకసారి 2 సార్లు పిచికారీ చేయాలి.' "
-        "No bookish words, no markdown."
-    )
+@st.cache_data(show_spinner=False)
+def get_other_lang_answer(key, prompt_en, lang_code):
+    client, models = get_groq_client(key)
+    sys = "Reply in ONE crisp, simple English sentence (max 18 words) answering the tomato farming question directly with medicine/dosage/days."
+    en_ans = ""
     for m in models:
         try:
-            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=150, messages=[{"role": "system", "content": sys}, {"role": "user", "content": question}])
+            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=100, messages=[{"role": "system", "content": sys}, {"role": "user", "content": prompt_en}])
             if r.choices[0].message.content.strip():
-                return r.choices[0].message.content.strip()
+                en_ans = r.choices[0].message.content.strip()
+                break
         except Exception:
             continue
-    return ""
+    return translate_gtx(en_ans, lang_code)
 
 groq_key = st.secrets.get("GROQ_API_KEY", os.environ.get("GROQ_API_KEY", ""))
 if not groq_key.strip():
@@ -113,11 +178,16 @@ if uploaded_img:
     conf = top_pred["score"] * 100
     st.success(f"**Detected Condition:** {detected_disease} (`{conf:.1f}%` confidence)")
 
-    if groq_key.strip():
-        diag_advice = get_telugu_disease(detected_disease) if lang_code == "te" else quick_answer(groq_key, f"What is {detected_disease} and its spray?", detected_disease, lang_name, lang_code)
-        if diag_advice:
-            st.info(diag_advice)
-            st.audio(make_voice_audio(diag_advice, lang_code), format="audio/mp3")
+    if lang_code == "te":
+        diag_advice = get_telugu_kb_reply(detected_disease)
+    elif groq_key.strip():
+        diag_advice = get_other_lang_answer(groq_key, f"Tomato leaf has {detected_disease}. State disease and spray dosage.", lang_code)
+    else:
+        diag_advice = ""
+
+    if diag_advice:
+        st.info(diag_advice)
+        st.audio(make_voice_audio(diag_advice, lang_code), format="audio/mp3")
 
 st.divider()
 st.subheader("2️⃣ Ask AI Doctor by Voice or Text")
@@ -137,55 +207,3 @@ if q_mode == "🎙️ Speak (Voice-to-Text)":
       <div id="s" style="margin-top:8px;font-size:14px;color:#1E293B;font-weight:500;">Click Speak → wait for GREEN 'SPEAK NOW' → talk</div>
     </div>
     <script>
-    let rec=null, tmr=null, finalized='', inter='';
-    function fillReact(box, val){{
-      const lastVal = box.value; box.value = val;
-      const event = new Event('input', {{ bubbles: true }});
-      if (box._valueTracker) box._valueTracker.setValue(lastVal);
-      box.dispatchEvent(event);
-    }}
-    function go(){{
-      const b=document.getElementById('b'), s=document.getElementById('s');
-      if(rec){{ try{{rec.stop();}}catch(e){{}} return; }}
-      const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-      if(!SR){{s.innerText='Use Chrome/Edge';return;}}
-      finalized=''; inter='';
-      rec=new SR(); rec.lang='{speech_locale}'; rec.continuous=true; rec.interimResults=true;
-      b.style.background='#F59E0B'; b.innerText='⏳ Opening Mic...'; s.innerText='Wait 1 second...';
-      rec.onaudiostart=()=>{{
-        b.style.background='#DC2626'; b.innerText='🟢 SPEAK NOW'; s.innerText='🎙️ Mic is OPEN! Speak now...';
-      }};
-      rec.onresult=(e)=>{{
-        inter='';
-        for(let i=e.resultIndex;i<e.results.length;i++){{
-          const t=e.results[i][0].transcript;
-          if(e.results[i].isFinal) finalized += ' ' + t.trim();
-          else inter += t;
-        }}
-        const live=(finalized+' '+inter).trim();
-        s.innerText='🗣️ '+live;
-        const box=[...window.parent.document.querySelectorAll('input[type="text"]')].pop();
-        if(box) fillReact(box, live);
-        clearTimeout(tmr); tmr=setTimeout(()=>{{ try{{rec.stop();}}catch(err){{}} }}, 2200);
-      }};
-      rec.onend=()=>{{
-        clearTimeout(tmr); b.style.background='linear-gradient(135deg,#059669,#10B981)'; b.innerText='🎙️ Speak ({lang_name})'; rec=null;
-        const txt=(finalized+' '+inter).trim();
-        if(txt){{
-          s.innerText='✅ '+txt;
-          const box=[...window.parent.document.querySelectorAll('input[type="text"]')].pop();
-          if(box){{
-            box.focus(); fillReact(box, txt);
-            setTimeout(()=>{{ box.blur(); }}, 100);
-          }}
-        }}
-      }};
-      rec.start();
-    }}
-    </script>""", height=72)
-
-if farmer_q.strip() and groq_key.strip():
-    reply = quick_answer(groq_key, farmer_q, detected_disease, lang_name, lang_code)
-    if reply:
-        st.success(reply)
-        st.audio(make_voice_audio(reply, lang_code), format="audio/mp3")
