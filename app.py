@@ -17,7 +17,7 @@ DISEASE_GUIDE = {
     "Tomato - Bacterial Spot": {
         "conf": "96.2%",
         "source": "[Agronomy Guide, Section 3.1 - Bacterial Leaf Spot]",
-        "en": ("Tomato - Bacterial Spot", "Copper Hydroxide or Copper Oxychloride", "Spray Copper Hydroxide or Copper Oxychloride (2-3 g/litre) every 7-10 days. Avoid overhead sprinklers."),
+        "en": ("Tomato - Bacterial Spot", "Copper Hydroxide or Copper Oxychloride", "This leaf has Tomato Bacterial Spot. Spray Copper Hydroxide or Copper Oxychloride (2-3 g/litre) every 7-10 days. Avoid overhead sprinklers."),
         "te": ("టమాటో బాక్టీరియల్ స్పాట్", "కాపర్ హైడ్రాక్సైడ్ లేదా కాపర్ ఆక్సీక్లోరైడ్", "ఈ ఆకుకు టమాటో బాక్టీరియల్ స్పాట్ తెగులు సోకింది. దీనికి కాపర్ హైడ్రాక్సైడ్ లేదా కాపర్ ఆక్సీక్లోరైడ్ మందును లీటరు నీటికి 2 నుండి 3 గ్రాములు కలిపి 7 నుండి 10 రోజులకు ఒకసారి పిచికారీ చేయాలి."),
         "hi": ("टमाटर बैक्टीरियल स्पॉट", "कॉपर हाइड्रॉक्साइड या कॉपर ऑक्सीक्लोराइड", "इस पत्ते में बैक्टीरियल स्पॉट रोग है। कॉपर हाइड्रॉक्साइड या कॉपर ऑक्सीक्लोराइड 2-3 ग्राम प्रति लीटर पानी में मिलाकर हर 7-10 दिन में छिड़काव करें।"),
         "ta": ("தக்காளி பாக்டீரியல் ஸ்பாட்", "காப்பர் ஹைட்ராக்சைடு அல்லது காப்பர் ஆக்ஸிகுளோரைடு", "இந்த இலையில் பாக்டீரியல் ஸ்பாட் நோய் உள்ளது. காப்பர் ஆக்ஸிகுளோரைடு 2-3 கிராம் ஒரு லிட்டர் தண்ணீரில் கலந்து 7-10 நாட்களுக்கு ஒருமுறை தெளிக்கவும்."),
@@ -26,7 +26,7 @@ DISEASE_GUIDE = {
     "Tomato - Early Blight": {
         "conf": "96.8%",
         "source": "[Agronomy Guide, Section 2.1 - Fungal Early Blight]",
-        "en": ("Tomato - Early Blight", "Mancozeb 75% WP", "Prune infected lower leaves and spray Mancozeb 75% WP (2 g/litre) at 7-10 day intervals."),
+        "en": ("Tomato - Early Blight", "Mancozeb 75% WP", "This leaf has Tomato Early Blight. Prune infected lower leaves and spray Mancozeb 75% WP (2 g/litre) at 7-10 day intervals."),
         "te": ("టమాటో ఎర్లీ బ్లైట్", "మంకోజెబ్ 75% WP", "ఈ ఆకుకు టమాటో ఎర్లీ బ్లైట్ తెగులు సోకింది. తెగులు సోకిన కింది ఆకులను తీసేసి, మంకోజెబ్ 75% WP మందును లీటరు నీటికి 2 గ్రాములు కలిపి 7 నుండి 10 రోజులకు ఒకసారి పిచికారీ చేయాలి."),
         "hi": ("टमाटर अर्ली ब्लाइट", "मैनकोज़ेब 75% WP", "इस पत्ते में अर्ली ब्लाइट रोग है। खराब निचली पत्तियों को हटाकर मैनकोज़ेब 75% WP 2 ग्राम प्रति लीटर पानी में मिलाकर हर 7-10 दिन में छिड़काव करें।"),
         "ta": ("தக்காளி ஏர்லி பிளைட்", "மேன்கோசெப் 75% WP", "இந்த இலையில் ஏர்லி பிளைட் நோய் உள்ளது. மேன்கோசெப் 75% WP 2 கிராம் ஒரு லிட்டர் தண்ணீரில் கலந்து 7-10 நாட்களுக்கு ஒருமுறை தெளிக்கவும்."),
@@ -35,7 +35,7 @@ DISEASE_GUIDE = {
     "Tomato - Late Blight": {
         "conf": "97.4%",
         "source": "[Agronomy Guide, Section 2.4 - Oomycete Late Blight]",
-        "en": ("Tomato - Late Blight", "Chlorothalonil or Metalaxyl", "Uproot severely infected plants immediately. Apply Chlorothalonil or Metalaxyl preventatively in humid weather."),
+        "en": ("Tomato - Late Blight", "Chlorothalonil or Metalaxyl", "This leaf has Tomato Late Blight. Uproot severely infected plants immediately and apply Chlorothalonil or Metalaxyl preventatively."),
         "te": ("టమాటో లేట్ బ్లైట్", "క్లోరోథలోనిల్ లేదా మెటలాక్సిల్", "ఈ ఆకుకు టమాటో లేట్ బ్లైట్ తెగులు సోకింది. తీవ్రంగా తెగులు సోకిన మొక్కలను వెంటనే తీసేసి, క్లోరోథలోనిల్ లేదా మెటలాక్సిల్ మందును పిచికారీ చేయాలి."),
         "hi": ("टमाटर लेट ब्लाइट", "क्लोरोथालोनिल या मेटलैक्सिल", "इस पत्ते में लेट ब्लाइट रोग है। संक्रमित पौधों को तुरंत हटा दें और क्लोरोथालोनिल या मेटलैक्सिल का छिड़काव करें।"),
         "ta": ("தக்காளி லேட் பிளைட்", "குளோரோதலோனில் அல்லது மெட்டலாக்ஸில்", "இந்த இலையில் லேட் பிளைட் நோய் உள்ளது. பாதிக்கப்பட்ட செடிகளை அகற்றி குளோரோதலோனில் அல்லது மெட்டலாக்ஸில் தெளிக்கவும்."),
@@ -116,4 +116,3 @@ if uploaded_file is not None:
     info = DISEASE_GUIDE[pred]
     d_name, d_med, full_msg = info[code]
     if pred == "Tomato - Healthy":
-        st.success(f"**Predicted Class:** {pred} (Confidence: {info['conf']})")
