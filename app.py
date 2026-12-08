@@ -3,39 +3,48 @@ from PIL import Image
 from transformers import pipeline
 from gtts import gTTS
 import speech_recognition as sr
-import io
+import io, requests, urllib.parse
 
 st.set_page_config(page_title="Tomato Leaf Clinic", page_icon="🍅")
 st.title("🍅 Tomato Leaf Clinic — Voice & Multilingual AI")
 
 LANGS = {
-    "English": ("en", "en-IN"),
-    "Telugu": ("te", "te-IN"),
-    "Hindi": ("hi", "hi-IN"),
-    "Tamil": ("ta", "ta-IN"),
-    "Kannada": ("kn", "kn-IN"),
-}
-
-ADVICE_DB = {
-    "healthy": {
-        "te": ("ఈ మొక్క పూర్తిగా ఆరోగ్యంగా ఉంది, ఏ రోగమూ లేదు.", "దీనికి ఎలాంటి మందు అవసరం లేదు, మామూలుగా నీళ్లు పోసుకుంటే చాలు.", "మందు అవసరం లేదు, రోజూ నీళ్లు పోయండి."),
-        "en": ("This plant is completely healthy with no disease.", "No medicine or spray is needed, just regular watering.", "No medicine needed, continue regular watering."),
-        "hi": ("यह पौधा पूरी तरह स्वस्थ है, कोई बीमारी नहीं है।", "किसी दवा की जरूरत नहीं है, बस नियमित पानी दें।", "दवा की जरूरत नहीं है, रोज पानी दें।"),
-        "ta": ("இந்தச் செடி மிகவும் ஆரோக்கியமாக உள்ளது, எந்த நோயும் இல்லை.", "மருந்து தேவையில்லை, வழக்கம்போல் தண்ணீர் ஊற்றவும்.", "மருந்து தேவையில்லை, தினமும் தண்ணீர் ஊற்றவும்."),
-        "kn": ("ಈ ಗಿಡ ಸಂಪೂರ್ಣವಾಗಿ ಆರೋಗ್ಯವಾಗಿದೆ, ಯಾವುದೇ ರೋಗವಿಲ್ಲ.", "ಯಾವುದೇ ಔಷಧಿ ಅಗತ್ಯವಿಲ್ಲ, ಮಾಮೂಲಿಯಂತೆ ನೀರು ಹಾಕಿ.", "ಔಷಧಿ ಅಗತ್ಯವಿಲ್ಲ, ಪ್ರತಿದಿನ ನೀರು ಹಾಕಿ.")
-    },
-    "disease": {
-        "te": ("ఈ ఆకుకు తెగులు సోకింది.", "మంకోజెబ్ (Mancozeb) మందును లీటరు నీటికి 2 గ్రాములు కలిపి ఆకులపై పిచికారీ చేయాలి.", "ఈ మందును 7 రోజులకు ఒకసారి చొప్పున 2 నుండి 3 సార్లు ఉదయం లేదా సాయంత్రం వాడాలి."),
-        "en": ("Leaf disease detected on this tomato plant.", "Mix 2g of Mancozeb in 1 liter of water and spray on leaves.", "Spray once every 7 days for 2 to 3 times in morning or evening."),
-        "hi": ("इस टमाटर के पत्ते में रोग लगा है।", "प्रति लीटर पानी में 2 ग्राम मैनकोज़ेब मिलाकर पत्तों पर छिड़काव करें।", "हर 7 दिन में एक बार, 2 से 3 बार सुबह या शाम छिड़काव करें।"),
-        "ta": ("இந்த தக்காளி இலையில் நோய் தாக்கியுள்ளது.", "ஒரு லிட்டர் தண்ணீரில் 2 கிராம் மேன்கோசெப் கலந்து இலைகளில் தெளிக்கவும்.", "7 நாட்களுக்கு ஒருமுறை 2 முதல் 3 முறை காலை அல்லது மாலையில் தெளிக்கவும்."),
-        "kn": ("ಈ ಟೊಮೆಟೊ ಎಲೆಗೆ ರೋಗ ತಗುಲಿದೆ.", "ಪ್ರತಿ ಲೀಟರ್ ನೀರಿಗೆ 2 ಗ್ರಾಂ ಮ್ಯಾಂಕೋಜೆಬ್ ಬೆರೆಸಿ ಎಲೆಗಳ ಮೇಲೆ ಸಿಂಪಡಿಸಿ.", "7 ದಿನಗಳಿಗೊಮ್ಮೆ 2 ರಿಂದ 3 ಬಾರಿ ಬೆಳಿಗ್ಗೆ ಅಥವಾ ಸಂಜೆ ಸಿಂಪಡಿಸಿ.")
-    }
+    "English": ("English", "en", "en-IN"),
+    "Telugu": ("Telugu", "te", "te-IN"),
+    "Hindi": ("Hindi", "hi", "hi-IN"),
+    "Tamil": ("Tamil", "ta", "ta-IN"),
+    "Kannada": ("Kannada", "kn", "kn-IN"),
 }
 
 @st.cache_resource
 def load_model():
     return pipeline("image-classification", model="wellCh4n/tomato-leaf-disease-classification-resnet50")
+
+def tr(txt, src, dst):
+    if src == dst or not txt.strip():
+        return txt
+    try:
+        r = requests.get("https://googleapis.com", params={"client": "gtx", "sl": src, "tl": dst, "dt": "t", "q": txt}, timeout=5)
+        return "".join(p[0] for p in r.json()[0] if p[0])
+    except Exception:
+        return txt
+
+def ask_free_ai(q_en, context):
+    prompt = (
+        f"You are a direct tomato farming advisor. {context}"
+        f"Answer ONLY the exact question asked in ONE very short sentence (maximum 8 words). "
+        f"Do NOT add extra dosage, timing, or instructions unless specifically asked. "
+        f"Example: if asked 'which medicine to use?', reply ONLY 'You should use Mancozeb medicine.' "
+        f"Question: {q_en}"
+    )
+    try:
+        url = f"https://pollinations.ai{urllib.parse.quote(prompt)}"
+        r = requests.get(url, timeout=10)
+        if r.status_code == 200 and r.text.strip():
+            return r.text.strip().split(".")[0] + "."
+    except Exception:
+        pass
+    return "You should use Mancozeb medicine."
 
 def speak_audio(txt, code):
     fp = io.BytesIO()
@@ -44,18 +53,18 @@ def speak_audio(txt, code):
 
 img_file = st.file_uploader("1. Upload tomato leaf photo:", type=["jpg", "jpeg", "png"])
 choice = st.radio("Select Language:", list(LANGS.keys()), horizontal=True)
-code, locale = LANGS[choice]
+lang_name, code, locale = LANGS[choice]
 
-status = "disease"
+leaf_info = ""
 if img_file:
     img = Image.open(img_file).convert("RGB")
     st.image(img, width=280)
     res = load_model()(img)[0]
     label = res["label"].replace("_", " ")
     st.success(f"Detected: {label} ({res['score']*100:.1f}%)")
-    status = "healthy" if "healthy" in label.lower() else "disease"
-    d_name, d_med, _ = ADVICE_DB[status][code]
-    msg = f"{d_name} {d_med}"
+    leaf_info = f"Detected leaf condition: {label}. "
+    en_diag = "This tomato plant is healthy." if "healthy" in label.lower() else f"This leaf has {label}."
+    msg = tr(en_diag, "en", code)
     st.info(msg)
     speak_audio(msg, code)
 
@@ -81,13 +90,8 @@ with c2:
     ask_clicked = st.button("🔍 Ask", use_container_width=True)
 
 if (ask_clicked or q.strip()) and q.strip():
-    d_name, d_med, d_days = ADVICE_DB[status][code]
-    ql = q.lower()
-    if any(w in ql for w in ["రోగం", "ఏమిటి", "వ్యాధి", "disease", "what", "रोग", "நோய்", "ರೋಗ"]):
-        ans = d_name
-    elif any(w in ql for w in ["రోజులు", "ఎప్పుడు", "ఎన్ని", "days", "when", "how many", "दिन", "कब", "நாட்கள்", "ದಿನ"]):
-        ans = d_days
-    else:
-        ans = f"{d_med} {d_days}"
-    st.success(ans)
-    speak_audio(ans, code)
+    q_en = tr(q, code, "en")
+    ans_en = ask_free_ai(q_en, leaf_info)
+    ans_local = tr(ans_en, "en", code)
+    st.success(ans_local)
+    speak_audio(ans_local, code)
