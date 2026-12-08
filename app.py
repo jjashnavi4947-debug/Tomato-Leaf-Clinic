@@ -9,6 +9,7 @@ st.set_page_config(page_title="Tomato Leaf Clinic", page_icon="🍅", layout="ce
 st.title("🍅 Tomato Leaf Clinic — AI Classifier & Voice Doctor")
 
 if "rid" not in st.session_state: st.session_state.rid = 0
+if "pred" not in st.session_state: st.session_state.pred = "Tomato - Early Blight"
 def reset_all(): st.session_state.rid += 1
 
 LANGS = {"English": ("en", "en-IN"), "Telugu": ("te", "te-IN"), "Hindi": ("hi", "hi-IN"), "Tamil": ("ta", "ta-IN"), "Kannada": ("kn", "kn-IN")}
@@ -95,16 +96,14 @@ def show_banner(pred, code):
 
 up = st.file_uploader("1. Upload Tomato Leaf Image (JPG/PNG):", type=["jpg", "jpeg", "png"])
 code, locale = LANGS[st.radio("Select Language:", list(LANGS.keys()), horizontal=True)]
-pred = "Tomato - Early Blight"
 
 if up:
     img = Image.open(up).convert("RGB")
     st.image(img, caption="Uploaded Leaf", width=280)
-    pred = classify_leaf(np.array(img.resize((128, 128)), dtype=np.float32))
-    _, _, full_msg = GUIDE[pred][code]
-    show_banner(pred, code)
+    st.session_state.pred = classify_leaf(np.array(img.resize((128, 128)), dtype=np.float32))
+    _, _, full_msg = GUIDE[st.session_state.pred][code]
+    show_banner(st.session_state.pred, code)
     st.info(full_msg)
     speak(full_msg, code)
 
 st.divider()
-st.subheader("2. Ask AI Doctor (Voice or Text)")
