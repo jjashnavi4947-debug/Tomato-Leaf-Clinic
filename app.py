@@ -30,11 +30,9 @@ def ask_ai_direct(key, prompt_text, lang_name):
     if not key.strip():
         return "Please enter Groq API Key in the left sidebar."
     client = Groq(api_key=key.strip())
-    skip = ["whisper", "guard", "vision", "tts", "playai", "qwen", "deepseek", "r1", "oss", "allam"]
-    all_m = [m.id for m in client.models.list().data if not any(x in m.id.lower() for x in skip)]
-    big = [m for m in all_m if "llama-4" in m.lower() or "70b" in m.lower() or "versatile" in m.lower()]
-    models = big + [m for m in all_m if m not in big]
-    sys = f"You are a helpful agricultural doctor. Reply ONLY in simple, everyday spoken {lang_name} in 1 or 2 short sentences. No English words, no markdown."
+    models = ["llama-3.3-70b-versatile", "meta-llama/llama-4-scout-17b-16e-instruct", "llama-3.1-8b-instant"]
+    sys = f"You are a helpful agricultural doctor. Reply ONLY in simple, everyday spoken {lang_name} in 1 or 2 short sentences. No markdown."
+    last_err = ""
     for m in models:
         try:
             res = client.chat.completions.create(
