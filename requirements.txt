@@ -4,4 +4,4 @@ torch
 pillow
 groq
 gTTS
-speechRecognition
+SpeechRecognition
