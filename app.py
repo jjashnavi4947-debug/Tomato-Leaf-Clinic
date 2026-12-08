@@ -1,9 +1,9 @@
 import streamlit as st
-import streamlit.components.v1 as components
 from PIL import Image
 from transformers import pipeline
 from groq import Groq
 from gtts import gTTS
+import speech_recognition as sr
 import io, re, os, requests
 
 st.set_page_config(page_title="Tomato Leaf Clinic (Multilingual AI)", page_icon="🍅", layout="centered")
@@ -119,6 +119,16 @@ def get_groq_client(key):
     return client, fast + [m for m in ids if m not in fast]
 
 @st.cache_data(show_spinner=False)
+def google_stt_from_wav(wav_bytes, locale):
+    r = sr.Recognizer()
+    with sr.AudioFile(io.BytesIO(wav_bytes)) as src:
+        audio_data = r.record(src)
+    try:
+        return r.recognize_google(audio_data, language=locale)
+    except Exception:
+        return ""
+
+@st.cache_data(show_spinner=False)
 def make_voice_audio(text, lang_code):
     clean = re.sub(r'[*#`_]', '', text).strip()
     fp = io.BytesIO()
@@ -189,18 +199,11 @@ st.divider()
 st.subheader("2️⃣ Ask AI Doctor by Voice or Text")
 q_mode = st.radio("Choose Question Mode:", ["🎙️ Speak (Voice-to-Text)", "⌨️ Type Question"], horizontal=True)
 
+spoken_val = ""
+if q_mode == "🎙️ Speak (Voice-to-Text)":
+    audio = st.audio_input(f"Click mic → wait for 00:01 → speak in {lang_name} → click stop:", key=f"fmic_{st.session_state.reset_id}_{lang_code}")
+    if audio:
+        spoken_val = google_stt_from_wav(audio.getvalue(), speech_locale)
+
 c1, c2 = st.columns([5, 1.2])
 with c1:
-    farmer_q = st.text_input(f"Ask in {lang_name}:", key=f"ftxt_{st.session_state.reset_id}")
-with c2:
-    st.write("")
-    st.write("")
-    st.button("🔄 Reset", on_click=do_reset, use_container_width=True)
-
-if q_mode == "🎙️ Speak (Voice-to-Text)":
-    html_lines = [
-        '<div style="font-family:sans-serif;">',
-        f'<button id="b" onclick="go()" style="background:#059669;color:#fff;border:none;padding:9px 20px;border-radius:8px;font-weight:600;cursor:pointer;">🎙️ Speak ({lang_name})</button>',
-        '<div id="s" style="margin-top:8px;font-size:14px;color:#1E293B;">Click Speak → wait for GREEN SPEAK NOW → talk</div></div>',
-        '<script>',
-        'let rec=null,tmr=null,fin="",inter="";',
