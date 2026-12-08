@@ -39,8 +39,10 @@ def ask_ai(key, q_en, context):
     if not key.strip():
         return "Please enter Groq API Key in the left sidebar."
     client = Groq(api_key=key.strip())
-    skip = ["whisper", "guard", "vision", "tts", "playai", "qwen", "deepseek", "r1", "oss"]
-    models = [m.id for m in client.models.list().data if not any(x in m.id.lower() for x in skip)]
+    skip = ["whisper", "guard", "vision", "tts", "playai", "qwen", "deepseek", "r1", "oss", "allam"]
+    all_m = [m.id for m in client.models.list().data if not any(x in m.id.lower() for x in skip)]
+    llama_m = [m for m in all_m if "llama" in m.lower()]
+    models = llama_m + [m for m in all_m if m not in llama_m]
     for m in models:
         try:
             res = client.chat.completions.create(
@@ -48,7 +50,7 @@ def ask_ai(key, q_en, context):
                 temperature=0.1,
                 max_tokens=120,
                 messages=[
-                    {"role": "system", "content": f"You are a helpful farming advisor. {context} Answer the exact question directly in 1 or 2 simple English sentences."},
+                    {"role": "system", "content": f"You are a helpful farming advisor. {context} Reply strictly in English only, in 1 or 2 simple sentences answering the exact question directly."},
                     {"role": "user", "content": q_en}
                 ]
             )
