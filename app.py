@@ -2,8 +2,9 @@ import streamlit as st
 from PIL import Image
 from transformers import pipeline
 from gtts import gTTS
+from groq import Groq
 import speech_recognition as sr
-import io
+import io, os, requests
 
 st.set_page_config(page_title="Tomato Leaf Clinic", page_icon="🍅")
 st.title("🍅 Tomato Leaf Clinic — Voice & Multilingual AI")
@@ -16,14 +17,34 @@ LANGS = {
     "Kannada": ("kn", "kn-IN"),
 }
 
-KB_TE = {
-    "healthy": ("ఈ మొక్క ఆరోగ్యంగా ఉంది, ఏ రోగమూ లేదు.", "మందు అవసరం లేదు, రోజూ నీళ్లు పోసుకుంటే చాలు."),
-    "disease": ("ఈ ఆకుకు తెగులు సోకింది.", "మంకోజెబ్ మందును లీటరు నీటికి 2 గ్రాములు కలిపి 7 రోజులకు ఒకసారి 2 సార్లు పిచికారీ చేయాలి.")
-}
-
 @st.cache_resource
 def load_model():
     return pipeline("image-classification", model="wellCh4n/tomato-leaf-disease-classification-resnet50")
+
+def tr(txt, src, dst):
+    if src == dst or not txt.strip():
+        return txt
+    try:
+        r = requests.get("https://googleapis.com", params={"client": "gtx", "sl": src, "tl": dst, "dt": "t", "q": txt}, timeout=5)
+        return "".join(p[0] for p in r.json()[0] if p[0])
+    except Exception:
+        return txt
+
+def ask_ai(q_en, context):
+    key = st.secrets.get("GROQ_API_KEY", os.environ.get("GROQ_API_KEY", ""))
+    if not key:
+        return "Please add GROQ_API_KEY in Secrets."
+    client = Groq(api_key=key.strip())
+    res = client.chat.completions.create(
+        model="llama-3.1-8b-instant",
+        temperature=0.1,
+        max_tokens=100,
+        messages=[
+            {"role": "system", "content": f"You are a helpful farming advisor. {context} Answer the exact question directly in 1 or 2 simple English sentences."},
+            {"role": "user", "content": q_en}
+        ]
+    )
+    return res.choices[0].message.content.strip()
 
 def speak_audio(txt, code):
     fp = io.BytesIO()
@@ -34,15 +55,16 @@ img_file = st.file_uploader("1. Upload tomato leaf photo:", type=["jpg", "jpeg",
 choice = st.radio("Select Language:", list(LANGS.keys()), horizontal=True)
 code, locale = LANGS[choice]
 
-status = "disease"
+leaf_info = ""
 if img_file:
     img = Image.open(img_file).convert("RGB")
     st.image(img, width=280)
     res = load_model()(img)[0]
     label = res["label"].replace("_", " ")
     st.success(f"Detected: {label} ({res['score']*100:.1f}%)")
-    status = "healthy" if "healthy" in label.lower() else "disease"
-    msg = f"{KB_TE[status][0]} {KB_TE[status][1]}" if code == "te" else ("Plant is healthy, no medicine needed." if status == "healthy" else "Leaf disease detected. Spray Mancozeb 2g per liter of water every 7 days.")
+    leaf_info = f"Detected leaf condition: {label}. "
+    en_diag = "Your tomato plant is healthy and needs no medicine." if "healthy" in label.lower() else f"Your leaf has {label}. Spray Mancozeb 2g per liter of water every 7 days."
+    msg = tr(en_diag, "en", code)
     st.info(msg)
     speak_audio(msg, code)
 
@@ -60,9 +82,8 @@ if audio:
 
 q = st.text_input("Your Question:", value=q_txt)
 if q.strip():
-    if code == "te":
-        ans = KB_TE[status][0] if any(w in q for w in ["రోగం", "ఏమిటి", "వ్యాధి", "ఎలా ఉంది"]) else KB_TE[status][1]
-    else:
-        ans = "Plant is healthy, no medicine needed." if status == "healthy" else "Spray Mancozeb 2g per liter of water every 7 days for 2 to 3 times."
-    st.success(ans)
-    speak_audio(ans, code)
+    q_en = tr(q, code, "en")
+    ans_en = ask_ai(q_en, leaf_info)
+    ans_local = tr(ans_en, "en", code)
+    st.success(ans_local)
+    speak_audio(ans_local, code)
