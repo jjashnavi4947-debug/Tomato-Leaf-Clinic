@@ -43,10 +43,10 @@ def make_voice_audio(text, lang_code):
     return fp.read()
 
 @st.cache_data(show_spinner=False)
-def voice_to_text(key, audio_bytes, fname, lang_code):
-    client, _ = get_groq_client(key)
+def voice_to_text(key, audio_bytes, fname, lang_code, lang_name):
+    client, models = get_groq_client(key)
     prompts = {
-        "te": "ఈ మందు ఎన్ని రోజులు వాడాలి? టమాటో ఆకు మచ్చలకు ఏం మందు కొట్టాలి? నీళ్లు ఎంత కలపాలి?",
+        "te": "ఈ మందు ఎన్ని రోజులు వాడాలి? టమాటో ఆకు మచ్చలకు ఏం మందు కొట్టాలి? నీళ్లు ఎంత కలపాలి? జబ్బు తగ్గుతుందా?",
         "hi": "यह दवा कितने दिन डालनी है? टमाटर के पत्ते के लिए कौन सी दवा डालें?",
         "ta": "இந்த மருந்தை எத்தனை நாட்கள் பயன்படுத்த வேண்டும்?",
         "kn": "ಈ ಔಷಧಿಯನ್ನು ಎಷ್ಟು ದಿನ ಬಳಸಬೇಕು?",
@@ -59,7 +59,18 @@ def voice_to_text(key, audio_bytes, fname, lang_code):
         prompt=prompts.get(lang_code, ""),
         temperature=0.0
     )
-    return res.text.strip()
+    raw = res.text.strip()
+    if lang_code == "en" or not raw:
+        return raw
+    sys = f"Fix any speech-to-text spelling or phonetic mistakes in this {lang_name} tomato-farming question so it reads naturally in clean {lang_name} script. Output ONLY the corrected question, nothing else."
+    for m in models:
+        try:
+            r = client.chat.completions.create(model=m, temperature=0.0, max_tokens=120, messages=[{"role": "system", "content": sys}, {"role": "user", "content": raw}])
+            if r.choices[0].message.content.strip():
+                return r.choices[0].message.content.strip()
+        except Exception:
+            continue
+    return raw
 
 @st.cache_data(show_spinner=False)
 def get_leaf_diagnosis_advice(key, disease, target_lang_name):
@@ -140,7 +151,7 @@ with c1:
     if q_mode == "🎙️ Speak (Voice-to-Text)":
         audio = st.audio_input(f"Click mic → speak in {lang_name} → click stop:", key=f"fmic_{st.session_state.reset_id}_{lang_code}")
         if audio and groq_key.strip():
-            spoken = voice_to_text(groq_key, audio.getvalue(), audio.name, lang_code)
+            spoken = voice_to_text(groq_key, audio.getvalue(), audio.name, lang_code, lang_name)
             st.write(f"🗣️ **Recognized ({lang_name}):** {spoken}")
             farmer_q = spoken
     else:
