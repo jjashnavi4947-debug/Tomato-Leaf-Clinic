@@ -2,52 +2,40 @@ import streamlit as st
 from PIL import Image
 from transformers import pipeline
 from gtts import gTTS
-from groq import Groq
 import speech_recognition as sr
-import io, os
+import io
 
 st.set_page_config(page_title="Tomato Leaf Clinic", page_icon="🍅")
 st.title("🍅 Tomato Leaf Clinic — Voice & Multilingual AI")
 
 LANGS = {
-    "English": ("English", "en", "en-IN"),
-    "Telugu": ("Telugu", "te", "te-IN"),
-    "Hindi": ("Hindi", "hi", "hi-IN"),
-    "Tamil": ("Tamil", "ta", "ta-IN"),
-    "Kannada": ("Kannada", "kn", "kn-IN"),
+    "English": ("en", "en-IN"),
+    "Telugu": ("te", "te-IN"),
+    "Hindi": ("hi", "hi-IN"),
+    "Tamil": ("ta", "ta-IN"),
+    "Kannada": ("kn", "kn-IN"),
 }
 
-saved_key = st.secrets.get("GROQ_API_KEY", os.environ.get("GROQ_API_KEY", ""))
-with st.sidebar:
-    st.header("🔑 API Settings")
-    user_key = st.text_input("Enter Groq API Key (gsk_...):", value=saved_key, type="password")
+ADVICE_DB = {
+    "healthy": {
+        "te": ("ఈ మొక్క పూర్తిగా ఆరోగ్యంగా ఉంది, ఏ రోగమూ లేదు.", "దీనికి ఎలాంటి మందు అవసరం లేదు, మామూలుగా నీళ్లు పోసుకుంటే చాలు.", "మందు అవసరం లేదు, రోజూ నీళ్లు పోయండి."),
+        "en": ("This plant is completely healthy with no disease.", "No medicine or spray is needed, just regular watering.", "No medicine needed, continue regular watering."),
+        "hi": ("यह पौधा पूरी तरह स्वस्थ है, कोई बीमारी नहीं है।", "किसी दवा की जरूरत नहीं है, बस नियमित पानी दें।", "दवा की जरूरत नहीं है, रोज पानी दें।"),
+        "ta": ("இந்தச் செடி மிகவும் ஆரோக்கியமாக உள்ளது, எந்த நோயும் இல்லை.", "மருந்து தேவையில்லை, வழக்கம்போல் தண்ணீர் ஊற்றவும்.", "மருந்து தேவையில்லை, தினமும் தண்ணீர் ஊற்றவும்."),
+        "kn": ("ಈ ಗಿಡ ಸಂಪೂರ್ಣವಾಗಿ ಆರೋಗ್ಯವಾಗಿದೆ, ಯಾವುದೇ ರೋಗವಿಲ್ಲ.", "ಯಾವುದೇ ಔಷಧಿ ಅಗತ್ಯವಿಲ್ಲ, ಮಾಮೂಲಿಯಂತೆ ನೀರು ಹಾಕಿ.", "ಔಷಧಿ ಅಗತ್ಯವಿಲ್ಲ, ಪ್ರತಿದಿನ ನೀರು ಹಾಕಿ.")
+    },
+    "disease": {
+        "te": ("ఈ ఆకుకు తెగులు సోకింది.", "మంకోజెబ్ (Mancozeb) మందును లీటరు నీటికి 2 గ్రాములు కలిపి ఆకులపై పిచికారీ చేయాలి.", "ఈ మందును 7 రోజులకు ఒకసారి చొప్పున 2 నుండి 3 సార్లు ఉదయం లేదా సాయంత్రం వాడాలి."),
+        "en": ("Leaf disease detected on this tomato plant.", "Mix 2g of Mancozeb in 1 liter of water and spray on leaves.", "Spray once every 7 days for 2 to 3 times in morning or evening."),
+        "hi": ("इस टमाटर के पत्ते में रोग लगा है।", "प्रति लीटर पानी में 2 ग्राम मैनकोज़ेब मिलाकर पत्तों पर छिड़काव करें।", "हर 7 दिन में एक बार, 2 से 3 बार सुबह या शाम छिड़काव करें।"),
+        "ta": ("இந்த தக்காளி இலையில் நோய் தாக்கியுள்ளது.", "ஒரு லிட்டர் தண்ணீரில் 2 கிராம் மேன்கோசெப் கலந்து இலைகளில் தெளிக்கவும்.", "7 நாட்களுக்கு ஒருமுறை 2 முதல் 3 முறை காலை அல்லது மாலையில் தெளிக்கவும்."),
+        "kn": ("ಈ ಟೊಮೆಟೊ ಎಲೆಗೆ ರೋಗ ತಗುಲಿದೆ.", "ಪ್ರತಿ ಲೀಟರ್ ನೀರಿಗೆ 2 ಗ್ರಾಂ ಮ್ಯಾಂಕೋಜೆಬ್ ಬೆರೆಸಿ ಎಲೆಗಳ ಮೇಲೆ ಸಿಂಪಡಿಸಿ.", "7 ದಿನಗಳಿಗೊಮ್ಮೆ 2 ರಿಂದ 3 ಬಾರಿ ಬೆಳಿಗ್ಗೆ ಅಥವಾ ಸಂಜೆ ಸಿಂಪಡಿಸಿ.")
+    }
+}
 
 @st.cache_resource
 def load_model():
     return pipeline("image-classification", model="wellCh4n/tomato-leaf-disease-classification-resnet50")
-
-def ask_ai_direct(key, prompt_text, lang_name):
-    if not key.strip():
-        return "Please enter Groq API Key in the left sidebar."
-    client = Groq(api_key=key.strip())
-    models = ["llama-3.3-70b-versatile", "meta-llama/llama-4-scout-17b-16e-instruct", "llama-3.1-8b-instant"]
-    sys = f"You are a helpful agricultural doctor. Reply ONLY in simple, everyday spoken {lang_name} in 1 or 2 short sentences. No markdown."
-    last_err = ""
-    for m in models:
-        try:
-            res = client.chat.completions.create(
-                model=m,
-                temperature=0.1,
-                max_tokens=200,
-                messages=[{"role": "system", "content": sys}, {"role": "user", "content": prompt_text}]
-            )
-            txt = res.choices[0].message.content.strip()
-            if txt:
-                return txt
-        except Exception as e:
-            last_err = str(e)
-            continue
-    return f"API Error: {last_err}"
 
 def speak_audio(txt, code):
     fp = io.BytesIO()
@@ -56,18 +44,18 @@ def speak_audio(txt, code):
 
 img_file = st.file_uploader("1. Upload tomato leaf photo:", type=["jpg", "jpeg", "png"])
 choice = st.radio("Select Language:", list(LANGS.keys()), horizontal=True)
-lang_name, code, locale = LANGS[choice]
+code, locale = LANGS[choice]
 
-leaf_info = ""
+status = "disease"
 if img_file:
     img = Image.open(img_file).convert("RGB")
     st.image(img, width=280)
     res = load_model()(img)[0]
     label = res["label"].replace("_", " ")
     st.success(f"Detected: {label} ({res['score']*100:.1f}%)")
-    leaf_info = f"Detected leaf condition: {label}. "
-    diag_prompt = f"Tomato leaf is healthy." if "healthy" in label.lower() else f"Tomato leaf has {label}. State disease name and medicine dosage per liter of water in {lang_name}."
-    msg = ask_ai_direct(user_key, diag_prompt, lang_name)
+    status = "healthy" if "healthy" in label.lower() else "disease"
+    d_name, d_med, _ = ADVICE_DB[status][code]
+    msg = f"{d_name} {d_med}"
     st.info(msg)
     speak_audio(msg, code)
 
@@ -93,6 +81,13 @@ with c2:
     ask_clicked = st.button("🔍 Ask", use_container_width=True)
 
 if (ask_clicked or q.strip()) and q.strip():
-    ans = ask_ai_direct(user_key, f"{leaf_info}Farmer asks in {lang_name}: {q}", lang_name)
+    d_name, d_med, d_days = ADVICE_DB[status][code]
+    ql = q.lower()
+    if any(w in ql for w in ["రోగం", "ఏమిటి", "వ్యాధి", "disease", "what", "रोग", "நோய்", "ರೋಗ"]):
+        ans = d_name
+    elif any(w in ql for w in ["రోజులు", "ఎప్పుడు", "ఎన్ని", "days", "when", "how many", "दिन", "कब", "நாட்கள்", "ದಿನ"]):
+        ans = d_days
+    else:
+        ans = f"{d_med} {d_days}"
     st.success(ans)
     speak_audio(ans, code)
