@@ -1,9 +1,10 @@
 import streamlit as st
 import streamlit.components.v1 as components
 from PIL import Image
+from transformers import pipeline
 from groq import Groq
 from gtts import gTTS
-import io, re, os, base64
+import io, re, os
 
 st.set_page_config(page_title="Tomato Leaf Clinic (Multilingual AI)", page_icon="🍅", layout="centered")
 st.title("🍅 Tomato Leaf Clinic — Multilingual AI Doctor")
@@ -23,15 +24,17 @@ LANG_MAP = {
     "ಕನ್ನಡ (Kannada)": ("Kannada", "kn", "kn-IN"),
 }
 
+@st.cache_resource(show_spinner="Loading Tomato Leaf Disease Model...")
+def load_leaf_model():
+    return pipeline("image-classification", model="wellCh4n/tomato-leaf-disease-classification-resnet50")
+
 @st.cache_resource(show_spinner=False)
 def get_groq_client(key):
     client = Groq(api_key=key.strip())
-    all_ids = [m.id for m in client.models.list().data]
-    vision = [m for m in all_ids if "llama-4" in m.lower() or "vision" in m.lower()]
-    text_m = [m for m in all_ids if not any(x in m.lower() for x in ["whisper", "guard", "vision", "tts", "playai", "qwen", "deepseek", "r1", "oss"])]
-    llama4_txt = [m for m in text_m if "llama-4" in m.lower()]
-    big = [m for m in text_m if "70b" in m.lower()]
-    return client, vision, llama4_txt + big + [m for m in text_m if m not in llama4_txt and m not in big]
+    ids = [m.id for m in client.models.list().data if not any(x in m.id.lower() for x in ["whisper", "guard", "vision", "tts", "playai", "qwen", "deepseek", "r1", "oss"])]
+    llama4 = [m for m in ids if "llama-4" in m.lower() or "maverick" in m.lower() or "scout" in m.lower()]
+    big = [m for m in ids if "70b" in m.lower() or "versatile" in m.lower()]
+    return client, llama4 + big + [m for m in ids if m not in llama4 and m not in big]
 
 @st.cache_data(show_spinner=False)
 def make_voice_audio(text, lang_code):
@@ -42,25 +45,16 @@ def make_voice_audio(text, lang_code):
     return fp.read()
 
 @st.cache_data(show_spinner=False)
-def inspect_leaf_vision(key, img_bytes, lang_name):
-    client, vision_models, _ = get_groq_client(key)
-    b64 = base64.b64encode(img_bytes).decode("utf-8")
+def get_leaf_advice(key, disease, lang_name):
+    client, models = get_groq_client(key)
     sys = (
-        f"You are an expert agricultural doctor inspecting a tomato plant/leaf photo. Look carefully at whether the leaves are fresh, green, and healthy OR have actual spots/blight/pests. "
-        f"Reply in 3 simple, natural, everyday spoken {lang_name} sentences (NO bookish/Sanskritized words, NO markdown): "
-        "1) Clearly state if the plant is Healthy OR name the exact disease visible, "
-        "2) If healthy, give a simple care/fertilizer tip; if diseased, give exact spray medicine and dosage per liter of water, "
-        "3) One practical tip for the farmer."
+        f"You are a helpful farming advisor talking to a tomato farmer in natural, everyday spoken {lang_name}. "
+        "Keep it simple and clear in 3 short sentences (NO bookish words, NO markdown): "
+        "1) explain this leaf disease simply, 2) exact spray/medicine and dosage per liter of water, 3) one simple care tip."
     )
-    for m in vision_models:
+    for m in models:
         try:
-            r = client.chat.completions.create(
-                model=m, temperature=0.1, max_tokens=500,
-                messages=[{"role": "user", "content": [
-                    {"type": "text", "text": sys},
-                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}
-                ]}]
-            )
+            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=500, messages=[{"role": "system", "content": sys}, {"role": "user", "content": f"Tomato leaf diagnosed with: {disease}"}])
             if r.choices[0].message.content.strip():
                 return r.choices[0].message.content.strip()
         except Exception:
@@ -68,17 +62,17 @@ def inspect_leaf_vision(key, img_bytes, lang_name):
     return ""
 
 @st.cache_data(show_spinner=False)
-def answer_farmer_question(key, question, diag_summary, lang_name):
-    client, _, text_models = get_groq_client(key)
-    ctx = f"Current plant diagnosis: {diag_summary}. " if diag_summary else ""
+def answer_farmer_question(key, question, disease, lang_name):
+    client, models = get_groq_client(key)
+    ctx = f"Detected leaf condition: {disease}. " if disease else ""
     sys = (
         f"You are a helpful agricultural doctor answering a tomato farmer's question. {ctx}"
-        f"Answer ONLY the exact question asked (medicine, dosage, how many days, or care). "
-        f"Use very simple, natural, everyday spoken {lang_name} in 3 short sentences (NO bookish words, NO markdown)."
+        f"Answer ONLY the exact question asked (medicine name, dosage, how many days to spray, or care). "
+        f"Write naturally in simple, everyday spoken {lang_name} in 3 short sentences (NO bookish words, NO markdown)."
     )
-    for m in text_models:
+    for m in models:
         try:
-            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=450, messages=[{"role": "system", "content": sys}, {"role": "user", "content": f"Question: {question}"}])
+            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=500, messages=[{"role": "system", "content": sys}, {"role": "user", "content": f"Question: {question}"}])
             if r.choices[0].message.content.strip():
                 return r.choices[0].message.content.strip()
         except Exception:
@@ -97,16 +91,21 @@ uploaded_img = st.file_uploader("Upload a clear photo of the tomato leaf:", type
 selected_lang = st.radio("🌐 Select Language:", list(LANG_MAP.keys()), horizontal=True)
 lang_name, lang_code, speech_locale = LANG_MAP[selected_lang]
 
-diag_advice = ""
+detected_disease = ""
 if uploaded_img:
     img = Image.open(uploaded_img).convert("RGB")
     st.image(img, caption="Uploaded Tomato Leaf", width=320)
-    buf = io.BytesIO()
-    img.save(buf, format="JPEG")
+    clf = load_leaf_model()
+    preds = clf(img)
+    top_pred = preds[0]
+    detected_disease = top_pred["label"].replace("_", " ")
+    conf = top_pred["score"] * 100
+    st.success(f"**Detected Condition:** {detected_disease} (`{conf:.1f}%` confidence)")
+
     if groq_key.strip():
-        diag_advice = inspect_leaf_vision(groq_key, buf.getvalue(), lang_name)
+        diag_advice = get_leaf_advice(groq_key, detected_disease, lang_name)
         if diag_advice:
-            st.success(diag_advice)
+            st.info(diag_advice)
             st.audio(make_voice_audio(diag_advice, lang_code), format="audio/mp3")
 
 st.divider()
@@ -179,7 +178,7 @@ if q_mode == "🎙️ Speak (Voice-to-Text)":
     </script>""", height=72)
 
 if (ask_btn or farmer_q.strip()) and farmer_q.strip() and groq_key.strip():
-    reply = answer_farmer_question(groq_key, farmer_q, diag_advice, lang_name)
+    reply = answer_farmer_question(groq_key, farmer_q, detected_disease, lang_name)
     if reply:
         st.success(reply)
         st.audio(make_voice_audio(reply, lang_code), format="audio/mp3")
