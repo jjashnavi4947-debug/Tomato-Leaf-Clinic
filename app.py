@@ -31,8 +31,8 @@ def load_leaf_model():
 def get_groq_client(key):
     client = Groq(api_key=key.strip())
     ids = [m.id for m in client.models.list().data if not any(x in m.id.lower() for x in ["whisper", "guard", "vision", "tts", "playai", "qwen", "deepseek", "r1"])]
-    fast = [m for m in ids if "8b" in m.lower() or "instant" in m.lower()]
-    return client, fast + [m for m in ids if m not in fast]
+    big = [m for m in ids if "70b" in m.lower() or "120b" in m.lower() or "versatile" in m.lower()]
+    return client, big + [m for m in ids if m not in big]
 
 @st.cache_data(show_spinner=False)
 def make_voice_audio(text, lang_code):
@@ -57,13 +57,14 @@ def voice_to_text(key, audio_bytes, fname, lang_code):
 def get_farmer_advice(key, prompt_text, target_lang_name):
     client, models = get_groq_client(key)
     sys = (
-        f"You are a friendly village farming advisor helping a tomato farmer. Reply ONLY in simple, everyday spoken {target_lang_name} "
-        "(strictly NO formal, bookish, or heavy Sanskritized words; use plain conversational words that a village farmer uses daily). "
-        "Keep it short (3 crisp sentences): 1) what happened to the leaf, 2) simple medicine/spray to use now, 3) one easy care tip. No markdown symbols."
+        f"You are an experienced agricultural doctor talking to a tomato farmer. Write ONLY in natural, grammatically correct, everyday spoken {target_lang_name}. "
+        "Keep it simple and clear in 3 short sentences: 1) what the leaf disease is, 2) exact medicine/spray to use, 3) simple care tip. "
+        "Example of natural Telugu style: 'మీ టమాటో ఆకులకు సెప్టోరియా ఆకు మచ్చ తెగులు వచ్చింది. దీనికి మంకోజెబ్ (Mancozeb) మందును లీటరు నీటికి 2 గ్రాముల చొప్పున కలిపి ఆకులపై పిచికారీ చేయండి. మచ్చలు ఉన్న కింది ఆకులను తీసివేసి మొక్కల మొదళ్లలో నీరు నిలవకుండా చూడండి.' "
+        "Follow that exact natural, clean tone in the requested language. Output plain text only, no numbers or markdown."
     )
     for m in models:
         try:
-            r = client.chat.completions.create(model=m, temperature=0.2, max_tokens=400, messages=[{"role": "system", "content": sys}, {"role": "user", "content": prompt_text}])
+            r = client.chat.completions.create(model=m, temperature=0.1, max_tokens=450, messages=[{"role": "system", "content": sys}, {"role": "user", "content": prompt_text}])
             if r.choices[0].message.content.strip():
                 return r.choices[0].message.content.strip()
         except Exception:
@@ -94,7 +95,7 @@ if uploaded_img:
     st.success(f"**Detected Condition:** {detected_disease} (`{conf:.1f}%` confidence)")
 
     if groq_key.strip():
-        diag_advice = get_farmer_advice(groq_key, f"Tomato leaf diagnosed with: {detected_disease}. Explain in very simple spoken {lang_name} what this problem is and how the farmer should treat it.", lang_name)
+        diag_advice = get_farmer_advice(groq_key, f"Tomato leaf diagnosed with: {detected_disease}. Give simple spoken advice in {lang_name}.", lang_name)
         if diag_advice:
             st.info(diag_advice)
             st.audio(make_voice_audio(diag_advice, lang_code), format="audio/mp3")
@@ -121,7 +122,7 @@ with c1:
 
 if farmer_q.strip() and groq_key.strip():
     context_note = f" (Leaf photo detected: {detected_disease})" if detected_disease else ""
-    reply = get_farmer_advice(groq_key, f"Farmer asks{context_note}: {farmer_q}.", lang_name)
+    reply = get_farmer_advice(groq_key, f"Farmer asks{context_note}: {farmer_q}. Answer clearly in {lang_name}.", lang_name)
     if reply:
         st.success(reply)
         st.audio(make_voice_audio(reply, lang_code), format="audio/mp3")
