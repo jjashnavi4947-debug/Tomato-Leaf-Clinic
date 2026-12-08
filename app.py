@@ -65,11 +65,11 @@ def get_reply(q_raw, healthy, code, lbl):
     if any(w in q for w in ["పిచికారీ", "pichkari", "spray", "छिड़काव", "தெளி", "ಸಿಂಪಡ"]): return t[0]
     if healthy: return t[6]
     if any(w in q for w in ["పోతదా", "తగ్గు", "cure", "heal", "ठीक", "குண", "ಗುಣ"]): return t[1]
-    if any(w in q for w in ["రోగం", "వ్యాధి", "జబ్బు", "ఏమిటి", "disease", "what", "रोग", "நோய்", "ರೋಗ"]):
-        return f"ఈ ఆకుకు {get_te_disease(lbl)} తెగులు సోకింది." if code == "te" else f"This leaf has {lbl}."
     if any(w in q for w in ["రోజులు", "ఎన్ని", "days", "how many", "दिन", "நாட்கள்", "ದಿನ"]): return t[2]
     if any(w in q for w in ["ఎప్పుడు", "సమయం", "when", "time", "कब", "எப்போது", "ಯಾವಾಗ"]): return t[3]
     if any(w in q for w in ["ఎంత", "మోతాదు", "నీళ్లు", "dosage", "water", "कितना", "எவ்வளவு", "ಎಷ್ಟು"]): return t[4]
+    if any(w in q for w in ["రోగం", "వ్యాధి", "జబ్బు", "disease", "रोग", "நோய்", "ರೋಗ"]):
+        return f"ఈ ఆకుకు {get_te_disease(lbl)} తెగులు సోకింది." if code == "te" else f"This leaf has {lbl}."
     return t[5]
 
 def speak(txt, code):
