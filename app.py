@@ -131,11 +131,7 @@ def translate_gtx(text_en, target_code):
     if target_code == "en" or not text_en:
         return text_en
     try:
-        r = requests.get(
-            "https://googleapis.com",
-            params={"client": "gtx", "sl": "en", "tl": target_code, "dt": "t", "q": text_en},
-            timeout=5
-        )
+        r = requests.get("https://googleapis.com", params={"client": "gtx", "sl": "en", "tl": target_code, "dt": "t", "q": text_en}, timeout=5)
         return "".join(part[0] for part in r.json()[0] if part[0])
     except Exception:
         return text_en
@@ -201,9 +197,3 @@ with c2:
     st.button("🔄 Reset", on_click=do_reset, use_container_width=True)
 
 if q_mode == "🎙️ Speak (Voice-to-Text)":
-    components.html(f"""
-    <div style="font-family:sans-serif;">
-      <button id="b" onclick="go()" style="background:linear-gradient(135deg,#059669,#10B981);color:#fff;border:none;padding:9px 20px;border-radius:8px;font-weight:600;cursor:pointer;font-size:13px;">🎙️ Speak ({lang_name})</button>
-      <div id="s" style="margin-top:8px;font-size:14px;color:#1E293B;font-weight:500;">Click Speak → wait for GREEN 'SPEAK NOW' → talk</div>
-    </div>
-    <script>
