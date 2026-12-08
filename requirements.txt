@@ -4,4 +4,4 @@ torch
 pillow
 groq
 gTTS
-deep-translator
+speechRecognition
