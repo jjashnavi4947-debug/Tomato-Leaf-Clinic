@@ -15,13 +15,13 @@ LANGS = {"English": ("en", "en-IN"), "Telugu": ("te", "te-IN"), "Hindi": ("hi", 
 
 DISEASE_NAMES_TE = {
     "septoria": "సెప్టోరియా లీఫ్ స్పాట్ (Septoria Leaf Spot)",
-    "early": "ఎర్లీ బ్లైట్ / ముందస్తు ఆకు మాడు తెగులు (Early Blight)",
-    "late": "లేట్ బ్లైట్ / ఆలస్యపు ఆకు మాడు తెగులు (Late Blight)",
+    "early": "ఎర్లీ బ్లైట్ (Early Blight)",
+    "late": "లేట్ బ్లైట్ (Late Blight)",
     "bacterial": "బాక్టీరియల్ స్పాట్ (Bacterial Spot)",
-    "mold": "లీఫ్ మోల్డ్ / ఆకు బూజు తెగులు (Leaf Mold)",
-    "spider": "స్పైడర్ మైట్స్ / ఎర్ర నల్లి పురుగు (Spider Mites)",
+    "mold": "లీఫ్ మోల్డ్ (Leaf Mold)",
+    "spider": "స్పైడర్ మైట్స్ (Spider Mites)",
     "target": "టార్గెట్ స్పాట్ (Target Spot)",
-    "curl": "ఎల్లో లీఫ్ కర్ల్ వైరస్ / ఆకు ముడత తెగులు (Yellow Leaf Curl Virus)",
+    "curl": "ఎల్లో లీఫ్ కర్ల్ వైరస్ (Yellow Leaf Curl Virus)",
     "mosaic": "మొజాయిక్ వైరస్ (Mosaic Virus)"
 }
 
@@ -29,7 +29,7 @@ def get_te_disease(lbl):
     low = lbl.lower()
     for k, v in DISEASE_NAMES_TE.items():
         if k in low: return v
-    return f"ఆకు మచ్చ తెగులు ({lbl})"
+    return f"సెప్టోరియా లీఫ్ స్పాట్ ({lbl})"
 
 DIAG = {
     "healthy": {
@@ -65,7 +65,7 @@ def get_reply(q_raw, healthy, code, lbl):
     if any(w in q for w in ["పిచికారీ", "pichkari", "spray", "छिड़काव", "தெளி", "ಸಿಂಪಡ"]): return t[0]
     if healthy: return t[6]
     if any(w in q for w in ["పోతదా", "తగ్గు", "cure", "heal", "ठीक", "குண", "ಗುಣ"]): return t[1]
-    if any(w in q for w in ["రోగం", "వ్యాధి", "జబ్బు", "disease", "रोग", "நோய்", "ರೋಗ"]):
+    if any(w in q for w in ["రోగం", "వ్యాధి", "జబ్బు", "ఏమిటి", "disease", "what", "रोग", "நோய்", "ರೋಗ"]):
         return f"ఈ ఆకుకు {get_te_disease(lbl)} తెగులు సోకింది." if code == "te" else f"This leaf has {lbl}."
     if any(w in q for w in ["రోజులు", "ఎన్ని", "days", "how many", "दिन", "நாட்கள்", "ದಿನ"]): return t[2]
     if any(w in q for w in ["ఎప్పుడు", "సమయం", "when", "time", "कब", "எப்போது", "ಯಾವಾಗ"]): return t[3]
