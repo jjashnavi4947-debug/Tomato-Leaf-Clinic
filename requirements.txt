@@ -2,3 +2,5 @@ streamlit
 transformers
 torch
 pillow
+groq
+gTTS
